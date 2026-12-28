@@ -94,7 +94,7 @@ Khi ai đó chỉ còn thiếu một ô để thắng ngay, game báo cho mọi 
 | Góc | Tên | Chức năng |
 |---|---|---|
 | 1 | Bắt Đầu Hành Trình | Đi qua hoặc dừng: +200 tr |
-| 2 | Bệnh Viện | Đầu lượt sau: trả 50 tr, dùng bảo hiểm, hoặc tung số đôi để ra. Tối đa 3 lượt, lượt thứ 3 trả 50 tr rồi đi tiếp |
+| 2 | Bệnh Viện | Đã đi qua thì lùi lại, chưa qua thì tiến lên, không nhận 200 tr. Đầu lượt sau: trả 50 tr, dùng bảo hiểm, hoặc tung số đôi để ra. Tối đa 3 lượt, lượt thứ 3 trả 50 tr rồi đi tiếp |
 | 3 | Công Viên Thành Phố | +20 tr và mở lễ hội tại một thành phố của mình: thuê ×2. Mở lại đúng chỗ cũ thì ×3, ×4, ×5 |
 | 4 | Sân Bay | Hết lượt. Lượt sau trả 100 tr để bay đến ô bất kỳ, luôn bay theo chiều tiến lên và qua ô bắt đầu vẫn nhận 200 tr, hoặc tung xúc xắc như thường |
 

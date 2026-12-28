@@ -95,6 +95,29 @@ test('bệnh viện: tối đa 3 lượt, trả phí, bảo hiểm hoặc số �
   assert.deepEqual([a.position, a.cards.insurance, a.cash], [12, 0, 1255]);
 });
 
+test('vào viện: đã đi qua thì lùi lại, chưa qua thì tiến lên, không nhận tiền', async () => {
+  const { game, players: [a] } = table();
+  let path;
+  game.ui.fly = async (p, tiles) => { path = tiles; };
+  for (const [from, expected] of [
+    [11, [10, 9, 8]], [5, [6, 7, 8]], [0, [1, 2, 3, 4, 5, 6, 7, 8]],
+    [31, Array.from({ length: 23 }, (_, k) => 30 - k)],
+  ]) {
+    a.position = from; await game.visitHospital(a);
+    assert.deepEqual([path, a.position, a.cash, a.lap, a.sick], [expected, 8, 1500, 1, 3]);
+  }
+});
+
+test('mọi thẻ đưa đi tiến lên qua ô bắt đầu đều được 200 tr', async () => {
+  for (const effect of [{ goto: 'Hạ Long' }, { goto: 'Bắt Đầu Hành Trình' }, { goto: 'Công Viên Thành Phố' }, { goto: 'Sân Bay' }, { nextStation: true }]) {
+    const { game, players: [a] } = table({ answers: { buy: () => null, pick: () => null } });
+    a.position = 30; game.decks.chance = [{ text: '', effect }];
+    await game.drawCard(a, 'chance');
+    const gift = effect.goto === 'Công Viên Thành Phố' ? 20 : 0;
+    assert.deepEqual([a.cash, a.lap], [1700 + gift, 2], JSON.stringify(effect));
+  }
+});
+
 test('sân bay: hết lượt, lượt sau bay hoặc tung như thường', async () => {
   let to = 0;
   const { game, players: [a] } = table({ answers: { pick: () => to, buy: () => null } });
@@ -116,8 +139,6 @@ test('sân bay: hết lượt, lượt sau bay hoặc tung như thường', asyn
   await game.takeTurn(a);
   assert.deepEqual([...cash, a.cash], [1500, 1700, 1720]);
   seen.length = 1;
-  await game.visitHospital(a); // từ ô 16 tiến lên tới ô 8, không nhận tiền
-  assert.deepEqual([seen[1].length, seen[1][0], a.cash], [24, 17, 1720]);
   a.cash = 1600; a.sick = 0;
   a.position = 24; a.flying = true; to = null; game.random = dice(1, 2);
   await game.takeTurn(a);

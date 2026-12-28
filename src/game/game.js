@@ -1,7 +1,7 @@
 // Toàn bộ luật chơi. Không biết gì về 3D: mọi hình ảnh và lựa chọn đi qua `ui`.
 import { TILES, GROUPS, HOTEL, LEVELS, SIDES, STATIONS, STATION_RENT, groupTiles } from '../data/board.js';
 import { CARDS, KEEPSAKES } from '../data/cards.js';
-import { TILE_COUNT, rollDice, pathFrom } from './movement.js';
+import { TILE_COUNT, rollDice, pathFrom, pathBack } from './movement.js';
 
 export const RULES = {
   startCash: 1500, passStart: 200, parkGift: 20, flightFee: 100,
@@ -257,7 +257,7 @@ export class Game {
   /** Bay luôn theo chiều tiến lên, vòng quanh bàn cờ. `onStart` chạy một lần, ngay lúc bay qua ô bắt đầu. */
   async flyTo(p, to, onStart) {
     const path = pathFrom(p.position, (to - p.position + TILE_COUNT) % TILE_COUNT);
-    let pending = !!onStart && path.includes(0);
+    let pending = path.includes(0);
     const reach = (i) => { if (i === 0 && pending) { pending = false; onStart(); } };
     await this.ui.fly(p, path, reach);
     reach(0); // phòng khi giao diện không báo từng ô
@@ -377,8 +377,11 @@ export class Game {
     return this.ui.say(`Mở lễ hội ở ${TILES[tile].name}, tiền thuê nhân ${this.festival.level}!`);
   }
 
+  /** Đã đi qua bệnh viện thì lùi lại, chưa qua thì tiến lên. Không bao giờ qua ô bắt đầu nên không có tiền. */
   async visitHospital(p) {
-    await this.flyTo(p, HOSPITAL); // vào viện thì không nhận tiền dù bay qua ô bắt đầu
+    const steps = HOSPITAL - p.position;
+    await this.ui.fly(p, steps < 0 ? pathBack(p.position, -steps) : pathFrom(p.position, steps), () => {});
+    p.position = HOSPITAL;
     return this.fallSick(p);
   }
 
@@ -469,7 +472,7 @@ export class Game {
     if (effect.swap) return this.swap(p);
     if (effect.hospital) return this.visitHospital(p);
     if (effect.back) {
-      const path = Array.from({ length: effect.back }, (_, k) => (p.position - k - 1 + TILE_COUNT) % TILE_COUNT);
+      const path = pathBack(p.position, effect.back);
       await this.ui.move(p, path);
       p.position = path.at(-1);
       return this.land(p);

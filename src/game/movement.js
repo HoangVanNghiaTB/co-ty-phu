@@ -12,3 +12,8 @@ export function rollDice(random = Math.random) {
 export function pathFrom(position, steps) {
   return Array.from({ length: steps }, (_, i) => (position + i + 1) % TILE_COUNT);
 }
+
+/** Các ô đi qua khi lùi lại. */
+export function pathBack(position, steps) {
+  return Array.from({ length: steps }, (_, i) => (position - i - 1 + TILE_COUNT) % TILE_COUNT);
+}
