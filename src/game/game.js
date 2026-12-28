@@ -234,6 +234,7 @@ export class Game {
 
   async advance(p, steps) {
     const path = pathFrom(p.position, steps);
+    await this.ui.target(path.at(-1));
     const home = path.indexOf(0) + 1;
     if (home) {
       await this.ui.move(p, path.splice(0, home));
@@ -244,6 +245,7 @@ export class Game {
       await this.ui.move(p, path);
       p.position = path.at(-1);
     }
+    await this.ui.target(null);
     await this.land(p);
   }
 

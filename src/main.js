@@ -86,6 +86,8 @@ const ui = {
     hud.say(p, `${values[0]} + ${values[1]} = ${values[0] + values[1]}`);
     await pause(250 * speed);
   },
+  /** Sáng viền ô sắp đi tới, chờ một nhịp cho kịp nhìn; null thì tắt. */
+  async target(tile) { world.setTarget(tile); if (tile != null) await pause(350 * speed); },
   move: (p, path) => world.moveToken(p.token, path, () => sound.play('hop')),
   fly(p, path, onReach) { sound.play('fly'); return world.flyToken(p.token, path, onReach); },
   money(p, amount) {

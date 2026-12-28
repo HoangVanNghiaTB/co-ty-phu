@@ -227,6 +227,7 @@ export function createWorld(container, players) {
     },
     flyToken: fly,
     highlight: board.highlight,
+    setTarget: board.setTarget,
     setActive(slot) { active = slot; marker.material.color.set(players[slot].color); marker.material.emissive.set(players[slot].color); },
     showTokens(slots) { tokens.forEach((t, i) => { t.visible = slots.includes(i); }); renderer.shadowMap.needsUpdate = true; },
     onPick: () => {},

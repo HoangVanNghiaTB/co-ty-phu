@@ -164,6 +164,26 @@ function confettiRain() {
   return { mesh, move };
 }
 
+/** Khung sáng viền quanh một ô, quầng sáng lan nhẹ ra ngoài. */
+function glowFrame(w, d) {
+  const edge = 0.26, k = 160;
+  const [el, ctx] = canvas((w + edge * 2) * k, (d + edge * 2) * k);
+  const frame = (color, width, blur = 0) => {
+    ctx.strokeStyle = color; ctx.lineWidth = width; ctx.shadowColor = color; ctx.shadowBlur = blur;
+    ctx.strokeRect(edge * k, edge * k, w * k, d * k);
+  };
+  // xanh sáng: màu nền bàn cờ toàn vàng, đỏ, cam nên viền ấm sẽ bị chìm
+  frame('#0096FF', 34, 36); frame('#0096FF', 34, 36);
+  frame('#3DE4FF', 24); frame('#FFFFFF', 11);
+  ctx.clearRect(edge * k + 10, edge * k + 10, w * k - 20, d * k - 20); // bên trong để trống cho dễ đọc giá
+  const mesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(w + edge * 2, d + edge * 2).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ map: toTexture(el), transparent: true, depthWrite: false }),
+  );
+  mesh.visible = false;
+  return mesh;
+}
+
 export function createBoard() {
   const group = new THREE.Group();
   const slab = (size, h, y, color) => {
@@ -217,11 +237,25 @@ export function createBoard() {
     return mesh;
   });
 
+  const frames = { corner: glowFrame(TILE_D, TILE_D), side: glowFrame(TILE_W, TILE_D) };
+  group.add(frames.corner, frames.side);
+
   return {
     group, tiles,
-    /** Chuyển động nhẹ của lễ hội; không cần vẽ lại bóng. */
+    /** Làm sáng viền ô sắp đi tới; null thì tắt. */
+    setTarget(index) {
+      frames.corner.visible = frames.side.visible = false;
+      if (index == null) return;
+      const { x, z, angle, corner } = tileLayout(index);
+      const frame = corner ? frames.corner : frames.side;
+      frame.position.set(x, TILE_H + 0.012, z); frame.rotation.y = angle;
+      frame.visible = true;
+    },
+    /** Chuyển động nhẹ của viền sáng và lễ hội; không cần vẽ lại bóng. */
     animate(seconds) {
-      if (!festive || still) return;
+      if (still) return;
+      for (const f of Object.values(frames)) f.material.opacity = 0.86 + Math.sin(seconds * 7) * 0.14;
+      if (!festive) return;
       festive.badge.position.y = festive.height + Math.sin(seconds * 2) * 0.04;
       festive.rain.move(seconds);
     },

@@ -11,7 +11,7 @@ export function table({ n = 2, seed = 7, answers = {}, maxRounds = 0, teams = fa
   const log = [];
   const nothing = async () => {};
   const ui = {
-    turn: () => onTurn(game), money() {}, effect() {}, say: async (t) => { log.push(t); }, roll: nothing, move: nothing, fly: nothing,
+    turn: () => onTurn(game), money() {}, effect() {}, say: async (t) => { log.push(t); }, roll: nothing, move: nothing, target: nothing, fly: nothing,
     card: async (_, __, t) => { log.push(t); }, broke: async (p) => { log.push(`out ${p.name}`); },
     changed: () => onChange(game),
     decide: async (p, type, data) => (type in answers ? answers[type](p, data, game) : decideAI(game, p, type, data)),

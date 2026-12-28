@@ -165,6 +165,15 @@ test('qua ô bắt đầu chỉ nhận 200 tr, về đúng thành phố của m�
   assert.deepEqual([a.cash, game.deeds[HUE].houses], [1550, 4]);
 });
 
+test('viền ô đích sáng lên trước khi đi và tắt khi tới nơi', async () => {
+  const { game, players: [a] } = table({ answers: { buy: () => null } });
+  const seen = [];
+  game.ui.target = async (tile) => { seen.push([tile, a.position]); };
+  a.position = 30; game.random = dice(1, 2);
+  await game.takeTurn(a);
+  assert.deepEqual(seen, [[1, 30], [null, 1]]);
+});
+
 test('thuế 10% tổng tài sản', async () => {
   const { game, players: [a] } = table();
   give(game, a, HUE); game.deeds[HUE].houses = 2;
