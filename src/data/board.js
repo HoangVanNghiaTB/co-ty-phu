@@ -32,7 +32,7 @@ export const TILES = [
   station('Ga Hà Nội'),
   land('Hà Giang', 'xanhNhat', 100, 'mountain'),
   chance(),
-  land('Sa Pa', 'xanhNhat', 120, 'terrace'),
+  land('Thái Bình', 'xanhNhat', 120, 'rice'),
   { type: 'hospital', name: 'Bệnh Viện' },
   land('Pleiku', 'hong', 140, 'rong'),
   land('Đà Lạt', 'hong', 160, 'pine'),

@@ -49,10 +49,14 @@ const ART = {
     p.line('M78 62 V18'); p.circle(C.gold, 78, 20, 7); p.waves(88);
   },
   mountain(p) { p.sun(50, 26, 12); p.poly(C.green, 4, 86, 34, 28, 60, 86); p.poly(C.indigo, 36, 86, 68, 36, 96, 86); p.line('M44 88 q8 -10 0 -18 t-4 -16', C.paper, 4); },
-  terrace(p) {
-    p.sun();
-    [[C.indigo, 36], [C.green, 50], [C.gold, 64], [C.green, 78]].forEach(([c, y], i) =>
-      p.path(c, `M4 92 V${y + 6} Q${30 + i * 8} ${y - 14} 96 ${y + 4} V92Z`));
+  rice(p) { // đồng lúa chín: bông lúa trĩu hạt trước ruộng phẳng
+    p.sun(80, 20, 10);
+    p.rect(C.green, 4, 74, 92, 18);
+    p.line('M6 83 H94', C.gold, 4);
+    for (const [x, h, s] of [[26, 44, -1], [50, 26, 1], [70, 46, 1]]) {
+      p.line(`M${x} 80 Q${x} ${h + 8} ${x + s * 12} ${h}`, C.green, 5);
+      for (let i = 0; i < 4; i++) p.oval(C.gold, x + s * (6 + i * 5), h + 1 + i * i * 2.2, 4.6, 7.5, -s * (1 - i * 0.3));
+    }
   },
   blossom(p) { p.line('M10 88 Q46 70 84 20 M42 66 Q40 44 24 32', C.wood, 6); for (const [x, y] of [[24, 30], [44, 52], [64, 46], [84, 22], [66, 70]]) { p.circle(C.pink, x, y, 11); p.circle(C.gold, x, y, 3); } },
   rong(p) { p.path(C.gold, 'M22 62 Q34 40 38 8 H62 Q66 40 78 62Z'); p.rect(C.wood, 28, 62, 44, 14); p.line('M32 76 V92 M50 76 V92 M68 76 V92', C.ink, 5); },

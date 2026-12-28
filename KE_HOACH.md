@@ -48,7 +48,7 @@ Giảm từ 40 xuống 32 ô để chữ đủ lớn trên điện thoại.
 | Nhóm | Địa danh |
 |---|---|
 | Nâu | Đất Mũi, Cái Răng |
-| Xanh nhạt | Hà Giang, Sa Pa |
+| Xanh nhạt | Hà Giang, Thái Bình |
 | Hồng | Pleiku, Đà Lạt |
 | Cam | Quy Nhơn, Nha Trang |
 | Đỏ | Huế, Hội An, Đà Nẵng |
