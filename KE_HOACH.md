@@ -1,0 +1,177 @@
+# Kế hoạch: Cờ Tỷ Phú 3D phong cách Việt Nam
+
+Game web 3D, luật nhanh có nhiều cách thắng, 2-4 người chơi chung một máy hoặc đấu với AI, có chế độ 2 đấu 2. Phù hợp cho trẻ em từ khoảng 10 tuổi.
+
+**Công nghệ:** Three.js + Vite, JavaScript thuần, giao diện HTML/CSS.
+
+**Màn hình ưu tiên:** điện thoại ngang, rồi iPad ngang, cuối cùng là PC.
+
+## 1. Phong cách đồ họa
+
+Low-poly 3D kết hợp màu tranh Đông Hồ. Mọi mô hình dựng bằng code từ các khối cơ bản, không cần Blender.
+
+### Bố cục màn hình
+
+- Camera cố định nhìn chéo, bàn cờ hình thoi luôn vừa khít màn hình. Không xoay, không phóng to.
+- 4 góc màn hình là 4 người chơi, giữa bàn là xúc xắc và nút tung.
+- Mỗi ô có ba phần: công trình 3D ở phía xa, tên ở giữa, số tiền ở phía gần người xem. Chữ luôn xuôi chiều.
+- Ô chưa có chủ hiện giá mua màu đỏ. Ô đã có chủ hiện tiền thuê trên nền màu của chủ.
+- 4 ô góc là công trình 3D: cổng tam quan, bệnh viện, công viên có vòng đu quay, sân bay.
+
+### Bảng màu
+
+| Màu | Mã |
+|---|---|
+| Giấy điệp (nền) | `#F3E6C8` |
+| Đỏ son | `#B5342B` |
+| Vàng hòe | `#E0A526` |
+| Xanh chàm | `#2B4C6F` |
+| Xanh lá | `#4F7A4A` |
+| Đen than | `#2A2522` |
+
+### Thành phần
+
+- **Bàn cờ:** mặt gỗ sơn mài, viền họa tiết trống đồng, giữa bàn là hồ sen và chùa Một Cột
+- **Quân cờ:** nón lá, xích lô, trâu, tô phở
+- **Công trình:** nhà tranh → nhà ngói → nhà phố → khách sạn (tòa tháp mái cong)
+- **Khung cảnh:** lũy tre, đèn lồng, ánh nắng chiều
+- **Giao diện:** thẻ đất như tranh in mộc bản, phông Be Vietnam Pro
+
+## 2. Bàn cờ 32 ô
+
+Giảm từ 40 xuống 32 ô để chữ đủ lớn trên điện thoại.
+
+### 18 ô đất
+
+| Nhóm | Địa danh |
+|---|---|
+| Nâu | Đất Mũi, Cái Răng |
+| Xanh nhạt | Hà Giang, Sa Pa |
+| Hồng | Pleiku, Đà Lạt |
+| Cam | Quy Nhơn, Nha Trang |
+| Đỏ | Huế, Hội An, Đà Nẵng |
+| Vàng | Ninh Bình, Hải Phòng, Hạ Long |
+| Xanh lá | Vũng Tàu, Phú Quốc |
+| Xanh đậm | Hà Nội, TP.HCM |
+
+### 14 ô còn lại
+
+- 4 ga: Hà Nội, Huế, Đà Nẵng, Sài Gòn
+- 2 ô Cơ Hội, 2 ô Khí Vận
+- 2 ô mất tiền: Đóng Thuế (10% tổng tài sản), Mua Đồ Chơi (100 tr)
+- 4 góc: Bắt Đầu Hành Trình, Bệnh Viện, Công Viên Thành Phố, Sân Bay
+
+Thẻ sự kiện mang chất Việt: nhận lì xì, được điểm 10 bà thưởng tiền, kẹt xe, đi ăn cưới.
+
+## 3. Luật chơi
+
+Vốn đầu ván 1500 tr. Mọi mức tiền nằm ở `RULES` trong `src/game/game.js` và `src/data/board.js`.
+
+### Cách thắng
+
+1. Có mọi thành phố trên một cạnh bàn cờ (không tính nhà ga): thắng ngay.
+2. Đủ 3 bộ màu bất kỳ: thắng ngay.
+3. Trọn bộ 4 nhà ga: thắng ngay.
+4. Là người (hoặc đội) cuối cùng còn tiền.
+5. Hết số vòng đã chọn: ai nhiều tài sản nhất thì thắng.
+
+Khi ai đó chỉ còn thiếu một ô để thắng ngay, game báo cho mọi người.
+
+### Mua và xây
+
+- Dừng ở thành phố trống: chỉ mua đất, hoặc mua kèm nhà tranh, nhà ngói, nhà phố. Không cần đủ bộ màu.
+- Khách sạn: phải có nhà phố và đã đi qua Bắt Đầu Hành Trình ít nhất một lần. Muốn nâng cấp phải quay lại đúng thành phố đó (đi bộ hoặc bay tới).
+- Tiền thuê theo giá đất: đất trống 10%, nhà tranh 30%, nhà ngói 60%, nhà phố 110%, khách sạn 200%.
+- Các hệ số nhân chồng nhau: đủ bộ màu ×2, lễ hội ×2 đến ×5, mùa du lịch ×2.
+- Nhà ga: thuê 25, 50, 100 tr khi có 1, 2, 3 ga. Không xây, không bị mua lại.
+- Mua lại: sau khi trả tiền thuê, được mua thành phố đó với giá gấp 2 lần tiền đất và nhà. Khách sạn không bị mua lại.
+- Thiếu tiền: bán lại đất cho ngân hàng với nửa giá trị. Bán hết vẫn không đủ thì nghỉ chơi, tiền gom được đưa chủ nợ, đất trống trở lại.
+
+### 4 góc
+
+| Góc | Tên | Chức năng |
+|---|---|---|
+| 1 | Bắt Đầu Hành Trình | Đi qua hoặc dừng: +200 tr |
+| 2 | Bệnh Viện | Đầu lượt sau: trả 50 tr, dùng bảo hiểm, hoặc tung số đôi để ra. Tối đa 3 lượt, lượt thứ 3 trả 50 tr rồi đi tiếp |
+| 3 | Công Viên Thành Phố | +20 tr và mở lễ hội tại một thành phố của mình: thuê ×2. Mở lại đúng chỗ cũ thì ×3, ×4, ×5 |
+| 4 | Sân Bay | Hết lượt. Lượt sau trả 100 tr để bay đến ô bất kỳ, luôn bay theo chiều tiến lên và qua ô bắt đầu vẫn nhận 200 tr, hoặc tung xúc xắc như thường |
+
+Bệnh Viện luôn có lối ra rẻ: không đủ 50 tr ở lượt cuối thì có bao nhiêu trả bấy nhiêu.
+
+### Thẻ
+
+- **Giữ lại:** Thẻ Ông Bụt (miễn tiền thuê), Phiếu Giảm Giá (nửa tiền thuê hoặc nửa giá mua lại), Bảo Hiểm Y Tế (ra viện miễn phí).
+- **Dùng ngay:** gió thổi giảm 1 cấp nhà, đổi thành phố, mất điện, mùa du lịch, đến một ô nhất định.
+- Khí Vận chủ yếu là thẻ tiền: lì xì, điểm 10, đi ăn cưới.
+
+### Khác
+
+- Tung đôi được đi thêm, 3 lần đôi liên tiếp thì vào bệnh viện.
+- 2 đấu 2: Nón Lá và Trâu gặp Xích Lô và Tô Phở. Đồng đội không trả tiền thuê cho nhau và xây giúp được. Ba cách thắng ngay tính theo từng người, một người đạt là cả đội thắng.
+- Đã bỏ so với luật cũ: đấu giá, trao đổi, gửi đất ngân hàng, biệt thự.
+
+## 4. Cấu trúc code
+
+```
+src/
+  data/    ô đất, giá, thẻ sự kiện
+  game/    luật chơi và AI, không phụ thuộc phần 3D
+  scene/   bàn cờ, quân cờ, nhà, xúc xắc, camera (Three.js)
+  ui/      bảng tiền, thẻ đất, hộp thoại (HTML/CSS)
+```
+
+- Luật chơi tách khỏi phần 3D để dễ kiểm thử và dễ làm online sau này.
+- Kết quả xúc xắc được random trước, animation xoay về đúng mặt. Không cần thư viện vật lý.
+
+## 5. Các giai đoạn
+
+### Giai đoạn 1: Bàn cờ 3D
+- [x] Tạo dự án Three.js + Vite
+- [x] Dựng bàn cờ 32 ô, ánh sáng, camera cố định
+- [x] Bấm vào ô hiện thẻ lớn
+- **Xong khi:** đọc rõ tên 32 ô trên điện thoại ngang
+
+### Giai đoạn 2: Xúc xắc và quân cờ
+- [x] 4 quân cờ
+- [x] Animation tung xúc xắc
+- [x] Animation quân cờ nhảy từng ô
+- **Xong khi:** quân nhảy đúng số ô
+
+### Giai đoạn 3: Luật chơi chính
+- [x] Lượt chơi, tung đôi, tiền qua ô Bắt Đầu Hành Trình
+- [x] Mua đất, tiền thuê, thuế
+- [x] Thẻ Cơ Hội, Khí Vận
+- [x] Bệnh Viện, Công Viên, Sân Bay
+- [x] Hết tiền nghỉ chơi, thắng thua
+- **Xong khi:** chơi trọn ván 2-4 người chung máy
+
+### Giai đoạn 4: Luật mới
+- [x] Mua kèm nhà, khách sạn, mua lại
+- [x] Ba cách thắng ngay, báo khi có người sắp thắng
+- [x] Lễ hội, bay ở lượt sau, bệnh viện tối đa 3 lượt, thuế theo %
+- [x] Thẻ giữ lại và thẻ hành động
+- [x] Chế độ 2 đấu 2
+- [x] Chọn độ dài ván: 20 vòng, 30 vòng hoặc đến khi có người thắng
+- **Xong khi:** chơi được hết ván theo luật mới
+
+### Giai đoạn 5: AI
+- [x] AI quyết định mua, xây, mua lại, chọn ô, dùng thẻ, chặn người sắp thắng
+- **Xong khi:** đấu với máy được hết ván
+
+### Giai đoạn 6: Hoàn thiện
+- [x] Âm thanh, hiệu ứng (có nút tắt nhạc và tắt tiếng riêng)
+- [x] Lưu và tiếp tục ván (tự lưu ở đầu mỗi lượt, trong trình duyệt)
+- [ ] Tối ưu hiệu năng
+- **Xong khi:** chạy mượt trên Intel Iris Xe
+
+### Để sau
+- Chơi online nhiều người
+
+## 6. Lưu ý
+
+- **Trẻ em:** lời văn vui vẻ, dễ hiểu, không có cờ bạc hay giam giữ. Người thua hiện "Hết tiền, nghỉ chơi" kèm lời động viên, không dùng chữ "phá sản".
+- **Bản quyền:** không dùng tên, logo hay hình ảnh của Monopoly.
+- **Tiền trong game:** tự thiết kế, không mô phỏng tiền thật.
+- **Rủi ro lớn nhất:** chữ tiếng Việt trên ô nhỏ, khó đọc. Xử lý ngay ở giai đoạn 1.
+- **Âm thanh:** tạo bằng code trong `src/audio/synth.js`, nốt chính trong khoảng 140-900 Hz. Tránh dưới 100 Hz, 2-5 kHz, 5-10 kHz và trên 15 kHz; không dùng tiếng cọ xát, còi báo, tiếng máy, tiếng nhai hay tiếng khóc.
+- **Hiệu năng:** hạn chế bóng đổ và hiệu ứng nặng vì máy dùng GPU tích hợp.

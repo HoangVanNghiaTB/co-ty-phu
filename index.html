@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#A9B06A">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>Cờ Tỷ Phú Việt Nam</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23B5342B'/><circle cx='16' cy='16' r='7' fill='%23F3E6C8'/></svg>">
+</head>
+<body>
+  <div id="scene"></div>
+  <div id="seats"></div>
+  <p id="round" hidden></p>
+  <div id="sound">
+    <button data-sound="music" aria-label="Nhạc nền"><svg viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg></button>
+    <button data-sound="sfx" aria-label="Tiếng động"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9q2 3 0 6M18.5 6.5q3.6 5.5 0 11" fill="none"/></svg></button>
+  </div>
+  <button id="roll" class="primary" hidden>Tung xúc xắc</button>
+  <div id="pickbar" hidden><span></span><button></button></div>
+  <div id="overlay" hidden><section id="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title"></section></div>
+  <div id="rotate"><p>Xoay ngang điện thoại để chơi nhé!</p></div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
