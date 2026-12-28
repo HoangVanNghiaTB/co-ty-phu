@@ -1,15 +1,13 @@
-# Cấu hình cho Render (static site, gói miễn phí)
+# Cấu hình cho Render (Web Service, gói miễn phí): một máy chủ vừa phát trang game vừa giữ phòng chơi online
 services:
   - type: web
     name: co-ty-phu-viet-nam
-    runtime: static
+    runtime: node
+    plan: free
+    region: singapore
     buildCommand: npm ci && npm test && npm run build
-    staticPublishPath: dist
+    startCommand: npm start
+    healthCheckPath: /
     envVars:
       - key: NODE_VERSION
         value: "24"
-    headers:
-      # tên file trong assets đổi theo nội dung nên được lưu lâu dài
-      - path: /assets/*
-        name: Cache-Control
-        value: public, max-age=31536000, immutable

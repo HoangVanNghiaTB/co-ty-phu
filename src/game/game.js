@@ -2,6 +2,7 @@
 import { TILES, GROUPS, HOTEL, LEVELS, SIDES, STATIONS, STATION_RENT, groupTiles } from '../data/board.js';
 import { CARDS, KEEPSAKES } from '../data/cards.js';
 import { TILE_COUNT, rollDice, pathFrom, pathBack } from './movement.js';
+import { SKIP } from './timeline.js';
 
 export const RULES = {
   startCash: 1500, passStart: 200, parkGift: 20, flightFee: 100,
@@ -13,6 +14,7 @@ const SAVE_VERSION = 4; // tăng lên khi đổi bàn cờ hoặc luật khiến
 
 const HOSPITAL = TILES.findIndex((t) => t.type === 'hospital');
 const LANDS = SIDES.flat();
+const TIME_UP = 'Hết giờ mất rồi, mình đứng yên lượt này nhé!';
 const half = (n) => Math.ceil(n / 2);
 
 export class Game {
@@ -210,6 +212,7 @@ export class Game {
 
   async takeTurn(p) {
     this.ui.turn(p);
+    const ticket = p.flying;
     if (p.sick) {
       if (!(await this.leaveHospital(p))) return;
     } else if (p.flying) {
@@ -217,7 +220,10 @@ export class Game {
       if (await this.fly(p)) return;
     }
     for (let doubles = 0; ;) {
-      await this.ui.decide(p, 'turn', {});
+      if ((await this.ui.decide(p, 'turn', { again: doubles > 0 })) === SKIP) {
+        if (!doubles) p.flying = ticket; // chưa kịp bay thì lượt sau vẫn được bay
+        return this.ui.say(TIME_UP);
+      }
       const values = rollDice(this.random);
       const isDouble = values[0] === values[1];
       await this.ui.roll(p, values);
@@ -399,6 +405,12 @@ export class Game {
     const fee = RULES.hospitalFee;
     const options = [...(p.cards.insurance ? ['insurance'] : []), ...(p.cash >= fee ? ['pay'] : []), 'roll'];
     const choice = await this.ui.decide(p, 'hospital', { fee, options, left: p.sick });
+    if (choice === SKIP) {
+      p.sick = Math.max(1, p.sick - 1);
+      this.ui.changed();
+      await this.ui.say(TIME_UP);
+      return false;
+    }
     if (options.includes(choice) && choice !== 'roll') {
       p.sick = 0;
       if (choice === 'pay') this.gain(p, -fee);

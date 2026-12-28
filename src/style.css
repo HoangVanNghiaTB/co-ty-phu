@@ -52,6 +52,37 @@ button.primary:active:not(:disabled) { transform: translateY(.16rem); box-shadow
 .confetti i { position: absolute; top: -1.2rem; width: .7rem; height: 1.1rem; animation: fall linear both; }
 @keyframes fall { to { transform: translate(var(--sway), 105vh) rotate(var(--turn)); } }
 
+/* ---- nút tạm dừng kiêm đồng hồ ---- */
+.clock { display: inline-flex; align-items: center; justify-content: center; gap: .45rem; min-width: 2.9rem; padding: .2rem .7rem; font-size: 1.15rem; font-variant-numeric: tabular-nums; flex: none; }
+.clock::before { content: ''; width: .85rem; height: 1rem; border: solid var(--ink); border-width: 0 .3rem; }
+.clock.hurry { background: var(--red); color: #fff; }
+.clock.hurry::before { border-color: #fff; }
+#clock { position: fixed; top: calc(2.9rem + env(safe-area-inset-top)); left: calc(14.6rem + env(safe-area-inset-left)); }
+#dialog header .clock { min-height: 2.4rem; color: var(--ink); margin-left: auto; }
+#dialog header .clock.hurry { color: #fff; border-color: #fff; }
+#dialog header .who + .clock { margin-left: 0; }
+#dialog header .who { margin-left: auto; }
+#pause { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; padding: 1rem; background: #2a2522a6; }
+#pause section { width: min(100%, 26rem); padding: 1.4rem; text-align: center; background: var(--paper); border: .2rem solid var(--ink); border-radius: .4rem; }
+#pause h2 { font-size: 1.6rem; font-weight: 800; }
+#pause p { margin: .5rem 0 1.1rem; }
+#pause footer { display: flex; flex-wrap: wrap; gap: .7rem; }
+#pause footer button { flex: 1 1 9rem; }
+#net { position: fixed; z-index: 6; left: 50%; top: calc(.6rem + env(safe-area-inset-top)); transform: translateX(-50%); padding: .35rem 1rem; color: #fff; background: var(--ink); border-radius: .3rem; }
+
+.seat.me .plate::before { content: 'Bạn'; position: absolute; left: -.2rem; top: -.75rem; padding: 0 .45rem; font-size: .8rem; font-weight: 800; background: var(--gold); border: 2px solid var(--ink); border-radius: .3rem; }
+.seat.offline .plate::after { content: 'Mất mạng'; position: absolute; right: -.2rem; top: -.75rem; padding: 0 .45rem; font-size: .8rem; font-weight: 800; color: #fff; background: var(--red); border: 2px solid var(--ink); border-radius: .3rem; }
+
+/* ---- phòng online ---- */
+.invite { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .5rem .9rem; margin-bottom: .8rem; }
+.invite strong { font-size: 2.1rem; line-height: 1.1; letter-spacing: .18em; font-variant-numeric: tabular-nums; }
+.code { display: block; width: 12rem; margin: .6rem auto 0; padding: .3rem; font: inherit; font-size: 1.9rem; font-weight: 800; letter-spacing: .15em; text-align: center; color: var(--ink); background: #FFFDF6; border: 2px solid var(--ink); border-radius: .3rem; user-select: text; -webkit-user-select: text; }
+.code:focus-visible, .link:focus-visible { outline: 3px solid var(--gold); }
+.link { width: 100%; padding: .4rem; font: inherit; text-align: center; color: var(--ink); background: #FFFDF6; border: 1px solid var(--ink); border-radius: .3rem; user-select: text; -webkit-user-select: text; }
+.setup button[data-mine="true"] { background: #FFFDF6; outline: .25rem solid var(--gold); }
+.setup button:disabled { opacity: 1; }
+.setup button[data-kind="none"]:disabled { opacity: .5; }
+
 /* ---- nút tung nằm ngay chỗ xúc xắc, để không che ô nào ---- */
 #roll { position: fixed; left: 50%; top: calc(var(--mid) + var(--unit) * 1.45); transform: translate(-50%, -50%); min-height: 3.1rem; font-size: 1.15rem; white-space: nowrap; }
 #roll:active:not(:disabled) { transform: translate(-50%, calc(-50% + .16rem)); }

@@ -4,6 +4,7 @@ import { FACE_VALUES, quaternionFor } from './diceMath.js';
 import { toTexture } from './boardView.js';
 import { outline } from './models.js';
 import { TILE_H, fromView } from './layout.js';
+import { PACE } from '../game/pace.js';
 
 const SIZE = 0.78;
 const FLOOR = TILE_H - 0.03;
@@ -50,7 +51,7 @@ export function createDice() {
       axis: new THREE.Vector3(Math.random() - 0.5, (Math.random() - 0.5) * 0.6, 1).normalize(),
       turns: (2.5 + Math.random()) * Math.PI * 2,
     }));
-    return animate(1.35, (t) => {
+    return animate(PACE.dice / 1000, (t) => {
       const ease = 1 - (1 - t) ** 3;
       for (const s of shots) {
         s.mesh.quaternion.copy(s.end).premultiply(spin.setFromAxisAngle(s.axis, s.turns * (1 - ease)));

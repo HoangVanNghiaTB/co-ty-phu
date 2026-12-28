@@ -9,8 +9,13 @@ import { createWorld } from './scene/world.js';
 import * as screen from './ui/hud.js';
 import * as sound from './audio/sound.js';
 import { saveGame, loadGame, clearGame } from './storage.js';
+import { createTimeline, createClock, SKIP } from './game/timeline.js';
+import { PACE, TURN_MS } from './game/pace.js';
+import { playOnline, roomInLink } from './online.js';
 
-const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+const timeline = createTimeline();
+const clock = createClock(timeline, TURN_MS);
+const pause = (ms) => timeline.sleep(ms);
 
 // chữ trên ô được vẽ vào canvas nên phải có phông trước
 const sample = TILES.map((t) => t.name).join('');
@@ -27,6 +32,9 @@ const hud = screen.createHud(PLAYERS);
 let game = null;
 let speed = 1; // chỉ dùng khi kiểm thử
 let picking = null; // đang chọn một ô trên bàn cờ
+let playing = false; // đang trong ván
+let online = null; // phòng online, nếu có
+let countdown = null; // đồng hồ đang hiện: { left, mine }
 PLAYERS.forEach((_, i) => world.placeToken(i, 0));
 world.onPick = (index) => {
   if (index == null) return;
@@ -60,6 +68,13 @@ function pickTile(p, { reason, options, optional }) {
   });
 }
 
+/** Hết giờ hoặc đặt lại ván: đóng mọi câu hỏi còn mở. */
+function abandon() {
+  screen.abandon();
+  picking = null;
+  world.highlight([]);
+}
+
 const HUMAN = {
   async turn(p) { while ((await hud.waitForTurn(p)) !== 'roll') await screen.showLands(game, p); },
   buy: (p, data) => screen.chooseBuy(game, p, data),
@@ -75,26 +90,39 @@ const HUMAN = {
 let paid = null;
 const DUST = { build: '#E9D09A', buy: '#E0A526', takeover: '#E0A526', festival: '#E0A526', windy: '#D8CBB0', dim: '#5E564B', swap: '#7FB0C0' };
 
+/** Thẻ tự đóng sau `ms`, hoặc ngay khi được bấm. */
+async function fleeting(shown, ms) {
+  let open = true;
+  shown.then(() => { open = false; });
+  await (online ? pause(ms * speed) : Promise.race([shown, pause(ms * speed)])); // online thì mọi người cùng chờ như nhau
+  if (open) screen.abandon();
+}
+
 const ui = {
   current: null,
-  turn(p) { ui.current = p; saveGame(game); world.setActive(p.token); hud.setActive(p); if (p.kind === 'human') sound.play('turn'); },
-  async say(text) { hud.say(ui.current, text); await pause((900 + text.length * 14) * speed); },
+  turn(p) {
+    ui.current = p;
+    world.setActive(p.token); hud.setActive(p);
+    if (!online) { clock.reset(); saveGame(game); }
+    if (online ? online.isMe(p) : p.kind === 'human') sound.play('turn');
+  },
+  async say(text) { hud.say(ui.current, text); await pause(PACE.say(text) * speed); },
   async roll(p, values) {
     hud.say(p, 'Tung nào…');
     sound.play('dice');
     await world.rollDice(values);
     hud.say(p, `${values[0]} + ${values[1]} = ${values[0] + values[1]}`);
-    await pause(250 * speed);
+    await pause(PACE.total * speed);
   },
   /** Sáng viền ô sắp đi tới, chờ một nhịp cho kịp nhìn; null thì tắt. */
-  async target(tile) { world.setTarget(tile); if (tile != null) await pause(350 * speed); },
+  async target(tile) { world.setTarget(tile); if (tile != null) await pause(PACE.target * speed); },
   move: (p, path) => world.moveToken(p.token, path, () => sound.play('hop')),
   fly(p, path, onReach) { sound.play('fly'); return world.flyToken(p.token, path, onReach); },
   money(p, amount) {
     hud.money(p, amount);
     if (amount < 0) {
       paid = { p, amount };
-      queueMicrotask(() => { paid = null; });
+      setTimeout(() => { paid = null; }, 40);
       sound.play('pay');
     } else if (paid?.amount === -amount) {
       hud.flyCoins(paid.p, p);
@@ -106,7 +134,12 @@ const ui = {
     sound.play(name, name === 'build' || name === 'buy' ? 0.2 : 0);
     if (tile != null) world.burst(tile, DUST[name]);
   },
-  card(p, deck, text) { sound.play('card'); return screen.showCard(p, deck, text, p.kind === 'ai' ? 2600 * speed : 0); },
+  async card(p, deck, text) {
+    sound.play('card');
+    if (!online && p.kind === 'human' && clock.left > 0) {
+      if ((await clock.wait(() => screen.showCard(p, deck, text))) === SKIP) abandon();
+    } else await fleeting(screen.showCard(p, deck, text, true), PACE.card);
+  },
   changed() {
     hud.update(game);
     game.deeds.forEach((d, i) => {
@@ -116,12 +149,17 @@ const ui = {
   async broke(p) {
     sound.play('bye');
     world.showTokens(game.alive.map((o) => o.token));
-    await screen.showNote('Hết tiền, nghỉ chơi', 'Bạn đã chơi rất hay! Ván sau mình gỡ lại nhé.', p, p.id);
+    await fleeting(screen.showNote('Hết tiền, nghỉ chơi', 'Bạn đã chơi rất hay! Ván sau mình gỡ lại nhé.', p, p.id), PACE.broke);
   },
   async decide(p, type, data) {
-    if (p.kind === 'human') return HUMAN[type](p, data);
-    const choice = decideAI(game, p, type, data);
-    if (type !== 'raise') await pause(450 * speed);
+    if (p.kind !== 'human') {
+      const choice = decideAI(game, p, type, data);
+      if (type !== 'raise') await pause(PACE.think * speed);
+      return choice;
+    }
+    if (type === 'turn' && data.again && clock.left > 0) clock.reset(); // tung đôi thì có thêm 30 giây
+    const choice = await clock.wait(() => HUMAN[type](p, data));
+    if (choice === SKIP) abandon();
     return choice;
   },
 };
@@ -138,25 +176,77 @@ async function savedGame() {
 const isTeamGame = ({ players }) => new Set(players.map((p) => p.team)).size < players.length;
 
 async function newGame() {
-  const { kinds, maxRounds, teams } = await screen.setup(PLAYERS);
+  const choice = await screen.setup(PLAYERS);
+  if (!choice) return null;
+  const { kinds, maxRounds, teams } = choice;
   const players = PLAYERS.flatMap((p, token) => (kinds[token] === 'none' ? [] : [{ ...p, token, kind: kinds[token], team: teams ? token % 2 : token }]));
   return new Game({ players, ui, maxRounds });
 }
 
+/** Bày bàn cờ theo đúng trạng thái của `next`. `me` là chỗ ngồi của mình khi chơi online. */
+function present(next, me) {
+  game = next;
+  game.teams = isTeamGame(game); // chỉ để hiện tên đội
+  PLAYERS.forEach((_, i) => world.placeToken(i, 0));
+  for (const p of game.players) world.placeToken(p.token, p.position);
+  world.showTokens(game.alive.map((p) => p.token));
+  world.setTarget(null);
+  hud.start(game.players, game.teams, me);
+  TILES.forEach((t, i) => { if (t.price) world.setTile(i, null); });
+  ui.changed();
+  playing = true;
+}
+
+function celebrate(ranking, next) {
+  playing = false;
+  sound.play('win');
+  screen.confetti();
+  return screen.showRanking(ranking, game, next);
+}
+
+// ---- tạm dừng ----
+function freeze(on) {
+  timeline.pause(on);
+  world.frozen = on;
+  if (!on) screen.closePause();
+}
+
+async function pauseLocal() {
+  if (timeline.paused) return;
+  freeze(true);
+  const choice = await screen.openPause({ title: 'Tạm dừng', text: 'Nghỉ một chút nhé! Đồng hồ cũng dừng rồi.', buttons: [['go', 'Chơi tiếp', true], ['quit', 'Ra màn hình chính']] });
+  if (choice === 'quit') location.assign(location.pathname); // ván đã tự lưu ở đầu lượt
+  else freeze(false);
+}
+document.addEventListener('click', (e) => { if (e.target.closest('.clock')) { if (online) online.pressPause(); else pauseLocal(); } });
+// chuyển sang ứng dụng khác thì tự dừng, kẻo mất lượt oan
+document.addEventListener('visibilitychange', () => { if (document.hidden && playing && !online) pauseLocal(); });
+
+let beeped = null;
+setInterval(() => {
+  const shown = online ? countdown : clock.running ? { left: clock.left, mine: true } : null;
+  const seconds = shown && Math.ceil(shown.left / 1000);
+  screen.showClock(playing, seconds);
+  if (shown?.mine && seconds > 0 && seconds <= 5 && seconds !== beeped && !timeline.paused) sound.play('tap');
+  beeped = seconds;
+}, 200);
+
 async function play() {
+  const enterRoom = (code) => playOnline(code, {
+    world, hud, ui, timeline, present, abandon, freeze, celebrate,
+    answer: (p, type, data) => HUMAN[type](p, data),
+    get game() { return game; }, set game(g) { g.teams = game.teams; game = g; },
+    set online(o) { online = o; }, set playing(on) { playing = on; }, set countdown(c) { countdown = c; },
+    set speed(s) { speed = s; world.timeScale = 1 / s; },
+  });
+  if (roomInLink()) return enterRoom(roomInLink());
   for (let next = await savedGame(); ; next = null) {
-    game = next ?? (await newGame());
-    game.teams = isTeamGame(game); // chỉ để hiện tên đội
-    PLAYERS.forEach((_, i) => world.placeToken(i, 0));
-    for (const p of game.players) world.placeToken(p.token, p.position);
-    world.showTokens(game.alive.map((p) => p.token));
-    hud.start(game.players, game.teams);
-    ui.changed();
+    const chosen = next ?? (await newGame());
+    if (!chosen) return enterRoom(null);
+    present(chosen);
     const ranking = await game.run();
     clearGame();
-    sound.play('win');
-    screen.confetti();
-    await screen.showRanking(ranking, game);
+    await celebrate(ranking);
   }
 }
 

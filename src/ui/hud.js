@@ -8,7 +8,7 @@ const tint = (tile) => GROUPS[tile.group]?.color ?? '#5E564B';
 const TEAMS = ['Đội 1', 'Đội 2'];
 const DECKS = { chance: ['Cơ Hội', 'chance', C.gold], fortune: ['Khí Vận', 'envelope', C.red] };
 
-const picture = (art, cls = '') => `<canvas class="${cls}" width="288" height="288" data-art="${art}"></canvas>`;
+export const picture = (art, cls = '') => `<canvas class="${cls}" width="288" height="288" data-art="${art}"></canvas>`;
 function paint(root) {
   for (const c of root.querySelectorAll('canvas[data-art]')) drawArt(c.getContext('2d'), c.dataset.art, 10, 10, c.width - 20);
 }
@@ -20,12 +20,12 @@ let closeOpen = null;
  * Mở hộp thoại, trả về giá trị của nút được bấm.
  * Nút trong thân có `data-value` cũng đóng hộp thoại và trả về giá trị đó.
  */
-function dialog({ title, who, band, body, buttons, wide, dismiss, onOpen }) {
+export function dialog({ title, who, band, body, buttons, wide, dismiss, onOpen }) {
   closeOpen?.();
   const el = $('dialog');
   el.className = wide ? 'wide' : '';
   el.style.setProperty('--band', band ?? C.red);
-  el.innerHTML = `<header><h2 id="dialog-title">${title}</h2>${who ? `<span class="who">${who}</span>` : ''}</header>
+  el.innerHTML = `<header><h2 id="dialog-title">${title}</h2>${who ? `<span class="who">${who}</span>` : ''}<button class="clock" aria-label="Tạm dừng" hidden></button></header>
     <div class="body">${body}</div>
     <footer>${buttons.map(([value, text, primary, off]) => `<button data-value="${value}" class="${primary ? 'primary' : ''}" ${off ? 'disabled' : ''}>${text}</button>`).join('')}</footer>`;
   paint(el);
@@ -49,6 +49,40 @@ function dialog({ title, who, band, body, buttons, wide, dismiss, onOpen }) {
   });
 }
 addEventListener('keydown', (e) => { if (e.key === 'Escape') closeOpen?.(); });
+
+let stopWaiting = null; // đang chờ bấm tung xúc xắc
+/** Dẹp mọi câu hỏi đang mở mà không trả lời, khi hết giờ hoặc khi ván được đặt lại. */
+export function abandon() {
+  closeOpen = null;
+  $('overlay').hidden = true;
+  $('overlay').onclick = null;
+  $('pickbar').hidden = true;
+  stopWaiting?.();
+}
+
+/** Bảng tạm dừng, nằm trên mọi thứ. Trả về giá trị nút được bấm; gọi lại hoặc `closePause` thì bảng cũ bị bỏ. */
+export function openPause({ title, text, buttons }) {
+  const el = $('pause');
+  el.querySelector('h2').textContent = title;
+  el.querySelector('p').textContent = text;
+  el.querySelector('footer').innerHTML = buttons.map(([value, label, primary]) => `<button data-value="${value}" class="${primary ? 'primary' : ''}">${label}</button>`).join('');
+  el.hidden = false;
+  el.querySelector('footer button')?.focus({ preventScroll: true });
+  return new Promise((resolve) => {
+    el.onclick = (e) => { const b = e.target.closest('[data-value]'); if (b) { closePause(); resolve(b.dataset.value); } };
+  });
+}
+export function closePause() { $('pause').hidden = true; $('pause').onclick = null; }
+
+/** Nút tạm dừng kèm số giây còn lại (null là không đếm); `on` là có đang trong ván không. */
+export function showClock(on, seconds) {
+  for (const b of document.querySelectorAll('.clock')) {
+    b.hidden = !on;
+    b.textContent = seconds ?? '';
+    b.classList.toggle('hurry', seconds != null && seconds <= 10);
+  }
+}
+export function showNet(text) { $('net').hidden = !text; $('net').textContent = text ?? ''; }
 
 function deedBody(index, game) {
   const tile = TILES[index], deed = game?.deeds[index];
@@ -76,17 +110,18 @@ export function showTile(index, game) {
 }
 
 // ---- bắt đầu và kết thúc ----
+/** Chọn người chơi cho ván trên máy này. Trả về null nếu muốn chơi online. */
 export async function setup(seats) {
   const kinds = ['human', 'ai', 'ai', 'ai'];
   const NAMES = { human: 'Người', ai: 'Máy', none: 'Nghỉ' };
   let rounds = 30, teams = false;
-  await dialog({
+  const choice = await dialog({
     title: 'Cờ Tỷ Phú Việt Nam', wide: true,
     body: `<p class="center">Chạm vào từng quân để chọn Người, Máy hoặc Nghỉ</p><br>
       <div class="setup">${seats.map((s, i) => `<button data-seat="${i}" style="--c:${s.color}">${picture(s.id)}<b>${s.name}</b><em></em></button>`).join('')}</div>
       <div class="chips lengths">${[[20, 'Nhanh: 20 vòng'], [30, 'Vừa: 30 vòng'], [0, 'Đến khi có người thắng']].map(([r, t]) => `<button data-rounds="${r}">${t}</button>`).join('')}</div>
       <div class="chips lengths">${[['', 'Mỗi người một phe'], ['1', 'Đồng đội 2 đấu 2']].map(([v, t]) => `<button data-teams="${v}">${t}</button>`).join('')}</div>`,
-    buttons: [['go', 'Vào chơi', true]],
+    buttons: [['go', 'Vào chơi', true], ['online', 'Chơi online với bạn']],
     onOpen(el) {
       const refresh = () => {
         el.querySelectorAll('[data-seat]').forEach((b, i) => { b.dataset.kind = kinds[i]; b.querySelector('em').textContent = NAMES[kinds[i]] + (teams ? ` · ${TEAMS[i % 2]}` : ''); });
@@ -107,7 +142,7 @@ export async function setup(seats) {
       refresh();
     },
   });
-  return { kinds, maxRounds: rounds, teams };
+  return choice === 'online' ? null : { kinds, maxRounds: rounds, teams };
 }
 
 /** Hỏi chơi tiếp ván đã lưu. Trả về true nếu chơi tiếp. */
@@ -120,14 +155,14 @@ export async function askResume(game) {
   })) === 'resume';
 }
 
-export function showRanking(ranking, game) {
+export function showRanking(ranking, game, next = 'Chơi ván mới') {
   const [first] = ranking;
   const reason = game.victory?.reason ?? (game.over ? 'Người cuối cùng còn tiền!' : 'Nhiều tài sản nhất khi hết vòng!');
   return dialog({
     title: `${game.teams ? TEAMS[first.team] : first.name} chiến thắng!`, band: first.color,
     body: `<p class="center"><b>${reason}</b></p><br><ol class="rank">${ranking.map((p, i) => `<li><b>${i + 1}</b>${picture(p.id)}<b>${p.name}${game.teams ? ` · ${TEAMS[p.team]}` : ''}</b><span>${p.out ? 'Hết tiền, nghỉ chơi' : tr(game.netWorth(p))}</span></li>`).join('')}</ol><br>
       <p class="center">Ai cũng chơi rất hay. Làm ván nữa nhé!</p>`,
-    buttons: [['again', 'Chơi ván mới', true]],
+    buttons: [['again', next, true]],
   });
 }
 
@@ -142,15 +177,14 @@ export function confetti() {
   setTimeout(() => box.remove(), 6500);
 }
 
-export const showNote = (title, text, player, art) => dialog({
+/** Lời nhắn tự đóng được: ai bấm trước hay hết giờ trước đều được. */
+export const showNote = (title, text, player, art) => dialog({ dismiss: true,
   title, who: player.name, band: player.color, body: `${picture(art, 'art')}<p class="center">${text}</p>`, buttons: [['ok', 'Tiếp tục', true]],
 });
 
 export function showCard(player, deck, text, auto) {
   const [title, art, band] = DECKS[deck];
-  const shown = dialog({ title, who: player.name, band, body: `${picture(art, 'art')}<p class="center">${text}</p>`, buttons: auto ? [] : [['ok', 'Tiếp tục', true]], dismiss: auto });
-  if (auto) setTimeout(() => closeOpen?.(), auto);
-  return shown;
+  return dialog({ title, who: player.name, band, body: `${picture(art, 'art')}<p class="center">${text}</p>`, buttons: auto ? [] : [['ok', 'Tiếp tục', true]], dismiss: auto });
 }
 
 // ---- các lựa chọn của người chơi ----
@@ -254,7 +288,7 @@ export function createHud(seats) {
   const q = (p, s) => views[p.token].querySelector(s);
 
   return {
-    start(players, teams) { views.forEach((v, i) => { v.hidden = !players.some((p) => p.token === i); q({ token: i }, 'b').textContent = seats[i].name + (teams ? ` · ${TEAMS[i % 2]}` : ''); q({ token: i }, '.bubble').textContent = ''; }); },
+    start(players, teams, me) { views.forEach((v, i) => { v.classList.toggle('me', i === me); v.hidden = !players.some((p) => p.token === i); q({ token: i }, 'b').textContent = seats[i].name + (teams ? ` · ${TEAMS[i % 2]}` : ''); q({ token: i }, '.bubble').textContent = ''; }); },
     update(game) {
       for (const p of game.players) {
         q(p, 'strong').textContent = tr(p.cash);
@@ -267,6 +301,8 @@ export function createHud(seats) {
       $('round').textContent = game.maxRounds ? `Vòng ${game.round}/${game.maxRounds}` : `Vòng ${game.round}`;
       if (game.season) $('round').textContent += ' · Mùa du lịch: thuê ×2';
     },
+    /** Đánh dấu người đang mất mạng. */
+    setOffline(tokens) { views.forEach((v, i) => v.classList.toggle('offline', tokens.includes(i))); },
     setActive(p) { views.forEach((v, i) => { v.classList.toggle('active', i === p.token); v.querySelector('.bubble').textContent = ''; }); },
     say(p, text) { q(p, '.bubble').textContent = text; },
     money(p, amount) {
@@ -297,15 +333,15 @@ export function createHud(seats) {
       const roll = $('roll'), manage = q(p, '.manage');
       roll.hidden = manage.hidden = false;
       return new Promise((resolve) => {
-        const done = (value) => {
+        stopWaiting = () => {
+          stopWaiting = null;
           roll.hidden = manage.hidden = true;
           roll.onclick = manage.onclick = null;
           removeEventListener('keydown', key);
-          closeOpen?.();
-          resolve(value);
         };
+        const done = (value) => { stopWaiting(); closeOpen?.(); resolve(value); };
         const key = (e) => {
-          if (e.code !== 'Space' || e.repeat || !$('overlay').hidden) return;
+          if (e.code !== 'Space' || e.repeat || !$('overlay').hidden || !$('pause').hidden) return;
           e.preventDefault();
           done('roll');
         };

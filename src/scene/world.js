@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { createBoard, toTexture } from './boardView.js';
 import { bake, createPagoda, createPond, createBamboo, createLantern, createToken, createMarker, add, mat } from './models.js';
 import { createDice } from './dice.js';
+import { PACE } from '../game/pace.js';
 import { slotPosition, onTile, fromView, HALF, TILE_H } from './layout.js';
 
 const smooth = (t) => t * t * (3 - 2 * t);
@@ -78,15 +79,17 @@ export function createWorld(container, players) {
   const dice = createDice();
   scene.add(dice.group);
 
-  const tokens = players.map((p) => {
+  const tokens = players.map((p, i) => {
     const g = createToken(p.id, p.color);
+    g.userData.setLayer(10 + i * 4);
     scene.add(g);
     return g;
   });
   const marker = createMarker();
+  marker.visible = false; // chỉ hiện khi đã có người đi
   scene.add(marker);
   let active = 0;
-  const api = { timeScale: 1 }; // timeScale chỉ dùng khi kiểm thử
+  const api = { timeScale: 1, frozen: false }; // tốc độ chuyển động, và có đang tạm dừng không
 
   // ---- chỗ đứng ----
   const standing = players.map(() => null); // ô mỗi quân đang đứng, null khi đang di chuyển
@@ -146,7 +149,7 @@ export function createWorld(container, players) {
     const points = [g.position.clone().setY(TILE_H), ...path.map((i) => { const { x, z } = slotPosition(i); return new THREE.Vector3(x, TILE_H, z); })];
     standing[slot] = path.at(-1);
     points[path.length].copy(spot(slot)).setY(TILE_H);
-    await animate(1 + path.length * 0.06, (t) => {
+    await animate(PACE.fly(path.length) / 1000, (t) => {
       const at = smooth(t) * path.length;
       const k = Math.min(Math.floor(at), path.length - 1);
       const a = points[k], b = points[k + 1];
@@ -227,7 +230,7 @@ export function createWorld(container, players) {
     // đứng yên thì vẽ nửa số khung hình cho đỡ tốn pin
     if (!running.size && frame++ % 2) return;
     timer.update(now);
-    const dt = Math.min(timer.getDelta(), 0.05) * api.timeScale;
+    const dt = Math.min(timer.getDelta(), 0.05) * (api.frozen ? 0 : api.timeScale);
     if (running.size) renderer.shadowMap.needsUpdate = true;
     for (const a of [...running]) {
       a.time += dt;
@@ -245,12 +248,14 @@ export function createWorld(container, players) {
   Object.assign(api, {
     camera, renderer, tokens, dice: dice.dice, setTile, placeToken,
     burst,
+    /** Bỏ mọi chuyển động đang dở, trước khi đặt lại cả ván. */
+    halt() { running.clear(); },
     rollDice: (values) => dice.roll(values, animate),
     async moveToken(slot, path, onStep) {
       leave(slot);
       for (const [i, index] of path.entries()) {
         if (i === path.length - 1) { standing[slot] = index; settle(slot); } // nhường chỗ trước khi quân đáp xuống
-        await hop(slot, standing[slot] == null ? slotPosition(index) : spot(slot), 0.24, 0.5);
+        await hop(slot, standing[slot] == null ? slotPosition(index) : spot(slot), PACE.hop / 1000, 0.5);
         onStep?.(index);
       }
     },
@@ -259,6 +264,7 @@ export function createWorld(container, players) {
     setTarget: board.setTarget,
     setActive(slot) {
       active = slot;
+      marker.visible = true;
       marker.material.color.set(players[slot].color); marker.material.emissive.set(players[slot].color);
       tokens.forEach((t, i) => {
         t.userData.setLayer(i === slot ? 30 : 10 + i * 4); // người đang đi nằm trên cùng

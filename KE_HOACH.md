@@ -1,6 +1,6 @@
 # Kế hoạch: Cờ Tỷ Phú 3D phong cách Việt Nam
 
-Game web 3D, luật nhanh có nhiều cách thắng, 2-4 người chơi chung một máy hoặc đấu với AI, có chế độ 2 đấu 2. Phù hợp cho trẻ em từ khoảng 10 tuổi.
+Game web 3D, luật nhanh có nhiều cách thắng, 2-4 người chơi chung một máy, chơi online, hoặc đấu với AI, có chế độ 2 đấu 2. Phù hợp cho trẻ em từ khoảng 10 tuổi.
 
 **Công nghệ:** Three.js + Vite, JavaScript thuần, giao diện HTML/CSS.
 
@@ -166,8 +166,14 @@ src/
 - [ ] Tối ưu hiệu năng
 - **Xong khi:** chạy mượt trên Intel Iris Xe
 
-### Để sau
-- Chơi online nhiều người
+### Giai đoạn 7: Đồng hồ, tạm dừng, chơi online
+- [x] Mỗi lượt 30 giây suy nghĩ (không tính lúc quân đang đi), tung đôi thì có thêm 30 giây. Hết giờ: chưa tung thì đứng yên, đang chọn thì coi như không chọn
+- [x] Nút tạm dừng kiêm đồng hồ; chuyển sang ứng dụng khác thì tự dừng
+- [x] Chơi online 2-4 người: phòng có mã 6 số và link mời, chỗ trống cho máy chơi
+- [x] Mất mạng thì vào lại đúng chỗ, máy chơi giúp trong lúc vắng; chủ phòng mới tạm dừng được
+- **Xong khi:** hai điện thoại ở hai nơi chơi hết một ván
+
+**Cách chạy online:** máy chủ (`server/`) giữ phòng trong bộ nhớ và chạy luật trong `src/game/`, trình duyệt chỉ hiện hình và gửi lựa chọn. Trên Render phải là **Web Service**, không phải Static Site. Máy chủ khởi động lại thì các phòng đang chơi mất.
 
 ## 6. Lưu ý
 
