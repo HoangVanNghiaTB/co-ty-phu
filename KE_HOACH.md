@@ -20,18 +20,20 @@ Low-poly 3D kết hợp màu tranh Đông Hồ. Mọi mô hình dựng bằng co
 
 ### Bảng màu
 
-| Màu | Mã |
-|---|---|
-| Giấy điệp (nền) | `#F3E6C8` |
-| Đỏ son | `#B5342B` |
-| Vàng hòe | `#E0A526` |
-| Xanh chàm | `#2B4C6F` |
-| Xanh lá | `#4F7A4A` |
-| Đen than | `#2A2522` |
+Nguyên tắc: **nền nhạt, vật thể tươi và có viền mực** như tranh khắc gỗ, để nhìn rõ trên màn hình nhỏ.
+
+| Phần | Màu | Mã |
+|---|---|---|
+| Nền ngoài | Xanh ngọc nhạt | `#8FCFCB` |
+| Sân gạch | Xanh cốm | `#CFE6C2` |
+| Mặt bàn | Vàng kem | `#FFF3CF` |
+| Ô đất | Giấy điệp | `#FFF6E0` |
+| Người chơi | Đỏ, xanh dương, xanh lá, vàng | `#DB3B2B` `#2369B3` `#3A9B48` `#F5B31F` |
+| Viền, chữ | Đen than | `#2A2522` |
 
 ### Thành phần
 
-- **Bàn cờ:** mặt gỗ sơn mài, viền họa tiết trống đồng, giữa bàn là hồ sen và chùa Một Cột
+- **Bàn cờ:** mặt vàng kem in hoa văn trống đồng, viền sơn son, giữa bàn là hồ sen và chùa Một Cột
 - **Quân cờ:** nón lá, xích lô, trâu, tô phở
 - **Công trình:** nhà tranh → nhà ngói → nhà phố → khách sạn (tòa tháp mái cong)
 - **Khung cảnh:** lũy tre, đèn lồng, ánh nắng chiều

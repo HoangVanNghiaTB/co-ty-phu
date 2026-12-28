@@ -7,8 +7,8 @@ import { createBuilding, createCorner, createFestoon } from './models.js';
 const PX = 320; // số pixel cho mỗi đơn vị bàn cờ
 const W = TILE_W * PX, H = TILE_D * PX;
 const GROUND = 200, STRIP = 372; // ranh giới: nền công trình | tên | giá
-const BANDS = { station: '#8C8272', chance: '#E9C46A', fortune: '#D98A73', tax: '#A79C8A' };
-const CORNER_GROUND = { start: '#E2B96B', hospital: '#BFD3B4', park: '#8FAF62', airport: '#A9B4B8' };
+const BANDS = { station: '#8E99A8', chance: '#F7C948', fortune: '#F0866A', tax: '#B9AFA0' };
+const CORNER_GROUND = { start: '#FFE0A0', hospital: '#DDF0E4', park: '#B9DE8C', airport: '#D3E0E8' };
 
 // nhãn góc lệch ra phía ngoài để không che ô bên cạnh
 const LABEL_AT = { start: [0, 0.72], hospital: [-0.42, 0.55], park: [0, 0.27], airport: [0.42, 0.55] };
@@ -53,11 +53,12 @@ function paintTile(ctx, tile, state) {
   ctx.fillStyle = C.paper;
   ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = tile.group ? GROUPS[tile.group].color : BANDS[tile.type];
+  // nền nhạt để công trình nổi lên, vạch đậm phía trước giữ màu của nhóm
   ctx.fillRect(0, 0, W, GROUND);
+  ctx.fillStyle = 'rgba(255,252,242,.42)';
+  ctx.fillRect(0, 0, W, GROUND - 34);
   if (!state) {
-    ctx.fillStyle = 'rgba(243,230,200,.55)';
-    ctx.beginPath(); ctx.arc(W / 2, GROUND / 2, 88, 0, 7); ctx.fill();
-    drawArt(ctx, tile.art, W / 2 - 72, GROUND / 2 - 72, 144);
+    drawArt(ctx, tile.art, W / 2 - 76, 6, 152);
   }
   ctx.fillStyle = C.ink;
   drawText(ctx, tile.name, W / 2, (GROUND + STRIP) / 2 + 5, W - 16, 88, 2);
@@ -79,10 +80,10 @@ function drawCenter() {
   const S = 1024;
   const [el, ctx] = canvas(S, S);
   const g = ctx.createRadialGradient(S / 2, S / 2, 60, S / 2, S / 2, S * 0.7);
-  g.addColorStop(0, '#8E2A22'); g.addColorStop(1, '#5A1A17');
+  g.addColorStop(0, '#FFF3CF'); g.addColorStop(1, '#F6DB9C');
   ctx.fillStyle = g; ctx.fillRect(0, 0, S, S);
   ctx.translate(S / 2, S / 2); ctx.scale(S / 1536, S / 1536);
-  ctx.strokeStyle = ctx.fillStyle = '#D6A448';
+  ctx.strokeStyle = ctx.fillStyle = '#E5B65C';
   const ring = (r, lw = 5) => { ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.stroke(); };
   const around = (n, fn) => {
     for (let i = 0; i < n; i++) { ctx.save(); ctx.rotate((i / n) * Math.PI * 2); fn(i); ctx.restore(); }
@@ -116,8 +117,8 @@ export function createBoard() {
     m.position.y = y; m.castShadow = m.receiveShadow = true;
     group.add(m);
   };
-  slab(HALF * 2 + 0.44, 0.42, -0.21, '#4A1512');
-  slab(HALF * 2 + 0.2, 0.08, 0.02, '#C08C33');
+  slab(HALF * 2 + 0.44, 0.42, -0.21, '#A32A20');
+  slab(HALF * 2 + 0.2, 0.08, 0.02, '#F2B93B');
   slab(HALF * 2, TILE_H - 0.03, (TILE_H - 0.03) / 2, '#C9B48A');
 
   const flat = (w, d, material, y) => {

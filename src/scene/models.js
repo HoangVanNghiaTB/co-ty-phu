@@ -18,6 +18,36 @@ const lathe = (points, n) => new THREE.LatheGeometry(points.map((p) => new THREE
 // Một vật liệu chung cho mọi mô hình: màu nằm trong từng đỉnh.
 const SHARED = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.8, side: THREE.DoubleSide });
 
+// Viền mực như tranh khắc gỗ: vẽ thêm mặt sau của vật, phình ra một chút, nên vật nào cũng tách khỏi nền.
+const OUTLINE = new THREE.MeshBasicMaterial({ color: '#2A2522', side: THREE.BackSide });
+OUTLINE.onBeforeCompile = (shader) => {
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', '#include <common>\nattribute vec3 swell;')
+    .replace('#include <begin_vertex>', 'vec3 transformed = position + swell * 0.024;');
+};
+
+/** Hướng phình ở mỗi đỉnh: trung bình các mặt cùng chung điểm đó, để viền liền ở góc cạnh. */
+function addSwell(g) {
+  const { position: p, normal } = g.attributes;
+  const sums = new Map();
+  const key = (i) => `${p.getX(i).toFixed(3)},${p.getY(i).toFixed(3)},${p.getZ(i).toFixed(3)}`;
+  const n = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    const k = key(i);
+    if (!sums.has(k)) sums.set(k, new THREE.Vector3());
+    sums.get(k).add(n.fromBufferAttribute(normal, i));
+  }
+  for (const v of sums.values()) v.normalize();
+  const out = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) sums.get(key(i)).toArray(out, i * 3);
+  g.setAttribute('swell', new THREE.BufferAttribute(out, 3));
+}
+export function outline(mesh) {
+  if (!mesh.geometry.attributes.swell) addSwell(mesh.geometry);
+  mesh.add(new THREE.Mesh(mesh.geometry, OUTLINE));
+  return mesh;
+}
+
 /** Gộp cả nhóm thành một mesh duy nhất, để điện thoại chỉ tốn một lượt vẽ. */
 export function bake(group) {
   group.updateMatrixWorld(true);
@@ -34,11 +64,12 @@ export function bake(group) {
     for (let i = 0; i < n; i++) colors.set([r, green, b], i * 3);
     g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     g.clearGroups();
+    addSwell(g);
     parts.push(g);
   });
   const mesh = new THREE.Mesh(mergeGeometries(parts), SHARED);
   mesh.castShadow = mesh.receiveShadow = true;
-  return mesh;
+  return outline(mesh);
 }
 
 /** Mái cong bốn góc hất lên, kiểu đình chùa. */
@@ -60,15 +91,15 @@ export function curvedRoof(half, height, lift) {
 
 export function createPagoda() {
   const g = new THREE.Group();
-  const wood = mat('#8A4B2C'), red = mat('#B5342B'), stone = mat('#B9AE98');
-  const tile = mat('#A8452F', { side: THREE.DoubleSide }), gold = mat('#E0A526');
+  const wood = mat('#A65A30'), red = mat('#D93A2B'), stone = mat('#D2CBBB');
+  const tile = mat('#E0492F', { side: THREE.DoubleSide }), gold = mat('#F5B31F');
   add(g, cyl(0.24, 0.28, 0.95, 14), stone, 0, 0.45);
   for (let i = 0; i < 4; i++) {
     const a = (i * Math.PI) / 2 + Math.PI / 4;
     add(g, box(0.09, 0.75, 0.09), wood, Math.cos(a) * 0.38, 0.72, Math.sin(a) * 0.38, Math.sin(a) * 0.75, 0, -Math.cos(a) * 0.75);
   }
   add(g, box(1.5, 0.1, 1.5), wood, 0, 1);
-  add(g, box(0.95, 0.6, 0.95), mat('#C9803F'), 0, 1.35);
+  add(g, box(0.95, 0.6, 0.95), mat('#EFB45E'), 0, 1.35);
   add(g, box(0.34, 0.46, 0.02), red, 0, 1.3, 0.485);
   for (const x of [-0.6, 0.6]) for (const z of [-0.6, 0.6]) add(g, cyl(0.045, 0.045, 0.62, 8), red, x, 1.35, z);
   for (const s of [-1, 1]) { add(g, box(1.4, 0.05, 0.05), red, 0, 1.2, s * 0.68); add(g, box(0.05, 0.05, 1.4), red, s * 0.68, 1.2, 0); }
@@ -81,10 +112,10 @@ export function createPagoda() {
 
 export function createPond() {
   const g = new THREE.Group();
-  add(g, lathe([[1.98, 0], [2, 0.2], [2.2, 0.2], [2.25, 0]], 40), mat('#B9AE98', { side: THREE.DoubleSide }));
-  const water = add(g, new THREE.CircleGeometry(1.99, 40), new THREE.MeshStandardMaterial({ color: '#3F7F7A', roughness: 0.2, metalness: 0.1 }), 0, 0.09, 0, -Math.PI / 2);
+  add(g, lathe([[1.98, 0], [2, 0.2], [2.2, 0.2], [2.25, 0]], 40), mat('#D2CBBB', { side: THREE.DoubleSide }));
+  const water = add(g, new THREE.CircleGeometry(1.99, 40), new THREE.MeshStandardMaterial({ color: '#38AEB8', roughness: 0.2, metalness: 0.1 }), 0, 0.09, 0, -Math.PI / 2);
   water.castShadow = false;
-  const leaf = mat('#5C8F4E', { side: THREE.DoubleSide }), pink = mat('#E58FA8', { side: THREE.DoubleSide }), gold = mat('#E0A526');
+  const leaf = mat('#5DB04F', { side: THREE.DoubleSide }), pink = mat('#FF8FB3', { side: THREE.DoubleSide }), gold = mat('#E0A526');
   const petal = new THREE.ConeGeometry(0.055, 0.2, 4);
   for (let i = 0; i < 26; i++) {
     const a = i * 2.4, r = 1.02 + ((i * 7) % 10) * 0.085;
@@ -128,11 +159,11 @@ const TOKENS = {
     add(g, box(0.09, 0.04, 0.12), ink, 0, 0.45, -0.21);
   },
   trau(g) {
-    const hide = mat('#5B5650'), horn = mat('#E9DDBF');
+    const hide = mat('#7D7690'), horn = mat('#E9DDBF');
     const body = add(g, new THREE.SphereGeometry(0.17, 10, 8), hide, 0, 0.31, -0.04); body.scale.set(0.9, 0.9, 1.45);
     for (const x of [-0.09, 0.09]) for (const z of [-0.18, 0.1]) add(g, cyl(0.04, 0.045, 0.2, 7), hide, x, 0.15, z);
     add(g, box(0.15, 0.15, 0.18), hide, 0, 0.42, 0.24, 0.35);
-    add(g, box(0.12, 0.08, 0.06), mat('#8A8177'), 0, 0.37, 0.33, 0.35);
+    add(g, box(0.12, 0.08, 0.06), mat('#B3A9BD'), 0, 0.37, 0.33, 0.35);
     // cặp sừng là một vành khuyết mở lên trên
     add(g, new THREE.TorusGeometry(0.17, 0.026, 6, 16, Math.PI * 1.15), horn, 0, 0.66, 0.17, -0.25, 0, Math.PI * 0.925);
     for (const s of [-1, 1]) add(g, box(0.09, 0.03, 0.05), hide, s * 0.12, 0.42, 0.19);
@@ -188,8 +219,8 @@ export function createFestoon() {
 export function createBamboo(spots) {
   const PER = 7, LEAVES = 9;
   const n = spots.length * PER;
-  const stalks = new THREE.InstancedMesh(cyl(0.05, 0.075, 1, 6), mat('#7E9A4B'), n);
-  const leaves = new THREE.InstancedMesh(new THREE.ConeGeometry(0.17, 0.95, 4), mat('#5C8142'), n * LEAVES);
+  const stalks = new THREE.InstancedMesh(cyl(0.05, 0.075, 1, 6), mat('#9CC25A'), n);
+  const leaves = new THREE.InstancedMesh(new THREE.ConeGeometry(0.17, 0.95, 4), mat('#6FB04C'), n * LEAVES);
   const o = new THREE.Object3D();
   let si = 0, li = 0, seed = 7;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -211,7 +242,7 @@ export function createBamboo(spots) {
   return g;
 }
 
-const CREAM = '#F1DFB8', INK = '#2A2522', RED = '#B5342B', GOLD = '#E0A526', LEAF = '#5C8142', GLASS = '#A9C8C6', WHITE = '#F8F1E0';
+const CREAM = '#F1DFB8', INK = '#2A2522', RED = '#DB3B2B', GOLD = '#F5B31F', LEAF = '#4FA84A', GLASS = '#8FD3E0', WHITE = '#FFFBF0';
 
 function tree(g, x, z, s = 1) {
   add(g, cyl(0.03 * s, 0.045 * s, 0.24 * s, 6), mat('#8A5A34'), x, 0.12 * s, z);
@@ -237,7 +268,7 @@ const LEVELS = [
   },
   (g, c) => { // nhà tranh
     add(g, box(0.5, 0.2, 0.32), mat('#C99B62'), 0, 0.1, 0);
-    add(g, curvedRoof(0.36, 0.3, 0), mat('#DDB65C'), 0, 0.19, 0).scale.z = 0.75;
+    add(g, curvedRoof(0.36, 0.3, 0), mat('#F0C552'), 0, 0.19, 0).scale.z = 0.75;
     add(g, box(0.13, 0.16, 0.02), mat(c), 0, 0.08, 0.17);
     add(g, box(0.16, 0.05, 0.05), mat(c), 0, 0.5, 0);
   },
@@ -278,7 +309,7 @@ const CORNERS = {
     for (const s of [-1, 1]) add(g, curvedRoof(0.28, 0.16, 0.08), mat(GOLD), s * 0.47, 0.55, 0);
     add(g, box(0.8, 0.18, 0.2), mat(GOLD), 0, 0.84, 0);
     add(g, box(0.5, 0.1, 0.02), mat(RED), 0, 0.84, 0.11);
-    add(g, curvedRoof(0.5, 0.26, 0.13), mat('#A8452F'), 0, 0.93, 0).scale.z = 0.7;
+    add(g, curvedRoof(0.5, 0.26, 0.13), mat('#E0492F'), 0, 0.93, 0).scale.z = 0.7;
     add(g, new THREE.SphereGeometry(0.05, 8, 6), mat(GOLD), 0, 1.22, 0);
     for (const s of [-1, 1]) add(g, new THREE.SphereGeometry(0.08, 8, 6), mat('#D8483A'), s * 0.47, 0.4, 0.06);
   },
@@ -297,7 +328,7 @@ const CORNERS = {
     for (const s of [-1, 1]) for (const r of [-0.35, 0.35]) add(g, box(0.05, 0.8, 0.05), mat(RED), Math.sign(r) * 0.17, 0.36, s * 0.1 - 0.12, 0, 0, r);
     add(g, new THREE.TorusGeometry(0.47, 0.025, 5, 24), mat(GOLD), 0, 0.74, -0.06); add(g, new THREE.TorusGeometry(0.47, 0.025, 5, 24), mat(GOLD), 0, 0.74, -0.18);
     for (let i = 0; i < 4; i++) add(g, box(0.92, 0.025, 0.025), metal, 0, 0.74, -0.12, 0, 0, (i * Math.PI) / 4);
-    for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4; add(g, box(0.13, 0.12, 0.14), mat([RED, '#2B4C6F', '#4F7A4A', '#CF7A96'][i % 4]), Math.cos(a) * 0.47, 0.71 + Math.sin(a) * 0.47, -0.12); }
+    for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4; add(g, box(0.13, 0.12, 0.14), mat([RED, '#2369B3', '#3A9B48', '#E77BA3'][i % 4]), Math.cos(a) * 0.47, 0.71 + Math.sin(a) * 0.47, -0.12); }
     tree(g, -0.66, 0.02, 1.05); tree(g, 0.68, 0, 1.15); tree(g, -0.42, 0.28, 0.7);
     add(g, box(0.32, 0.04, 0.12), mat('#8A5A34'), 0.36, 0.12, 0.3); for (const x of [0.24, 0.48]) add(g, box(0.04, 0.12, 0.1), mat(INK), x, 0.06, 0.3);
   },

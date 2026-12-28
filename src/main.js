@@ -129,6 +129,7 @@ async function savedGame() {
   let saved = null;
   try { saved = Game.restore(loadGame(), { ui }); } catch { /* dữ liệu hỏng thì bỏ qua */ }
   if (!saved) return null;
+  for (const p of saved.players) p.color = PLAYERS[p.token].color; // ván lưu trước khi đổi màu
   saved.teams = isTeamGame(saved);
   return (await screen.askResume(saved)) ? saved : null;
 }

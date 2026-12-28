@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { FACE_VALUES, quaternionFor } from './diceMath.js';
 import { toTexture } from './boardView.js';
+import { outline } from './models.js';
 import { TILE_H, fromView } from './layout.js';
 
 const SIZE = 0.78;
@@ -16,9 +17,9 @@ function faceMaterial(value) {
   const el = document.createElement('canvas');
   el.width = el.height = 128;
   const ctx = el.getContext('2d');
-  ctx.fillStyle = '#FBF4E1'; ctx.fillRect(0, 0, 128, 128);
+  ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, 128, 128);
   // mặt 1 và 4 chấm đỏ như xúc xắc Á Đông
-  ctx.fillStyle = value === 1 || value === 4 ? '#B5342B' : '#2A2522';
+  ctx.fillStyle = value === 1 || value === 4 ? '#DB3B2B' : '#2A2522';
   for (const [x, y] of PIPS[value]) { ctx.beginPath(); ctx.arc(64 + x * 30, 64 + y * 30, value === 1 ? 19 : 12, 0, 7); ctx.fill(); }
   return new THREE.MeshStandardMaterial({ map: toTexture(el), roughness: 0.4 });
 }
@@ -33,7 +34,7 @@ export function createDice() {
     const at = fromView(x * 1.2, 2.15);
     m.position.set(at.x, FLOOR + SIZE / 2, at.z);
     m.quaternion.copy(quaternionFor(i ? 6 : 1, i ? -0.3 : 0.4));
-    group.add(m);
+    group.add(outline(m));
     return m;
   });
 

@@ -1,13 +1,13 @@
 // Dữ liệu 32 ô, mỗi cạnh 8 ô, bắt đầu từ góc dưới rồi đi theo chiều kim đồng hồ. Đơn vị tiền: triệu (tr).
 export const GROUPS = {
-  nau: { name: 'Nâu', color: '#7A4B2A', house: 50 },
-  xanhNhat: { name: 'Xanh nhạt', color: '#7FB0C0', house: 50 },
-  hong: { name: 'Hồng', color: '#CF7A96', house: 100 },
-  cam: { name: 'Cam', color: '#D9772B', house: 100 },
-  do: { name: 'Đỏ', color: '#B5342B', house: 150 },
-  vang: { name: 'Vàng', color: '#E0A526', house: 150 },
-  xanhLa: { name: 'Xanh lá', color: '#4F7A4A', house: 200 },
-  xanhDam: { name: 'Xanh đậm', color: '#2B4C6F', house: 200 },
+  nau: { name: 'Nâu', color: '#9A5B2E', house: 50 },
+  xanhNhat: { name: 'Xanh nhạt', color: '#5DB9DB', house: 50 },
+  hong: { name: 'Hồng', color: '#E77BA3', house: 100 },
+  cam: { name: 'Cam', color: '#F08326', house: 100 },
+  do: { name: 'Đỏ', color: '#DB3B2B', house: 150 },
+  vang: { name: 'Vàng', color: '#F2B322', house: 150 },
+  xanhLa: { name: 'Xanh lá', color: '#3F9E50', house: 200 },
+  xanhDam: { name: 'Xanh đậm', color: '#2C62A6', house: 200 },
 };
 
 /** Các cấp công trình của một thành phố. */

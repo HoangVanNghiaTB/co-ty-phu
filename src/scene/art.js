@@ -1,6 +1,6 @@
 // Hình minh họa kiểu tranh in mộc bản, vẽ trong khung 100 x 100.
 export const C = {
-  paper: '#F3E6C8', red: '#B5342B', gold: '#E0A526', indigo: '#2B4C6F',
+  paper: '#FFF6E0', red: '#B5342B', gold: '#E0A526', indigo: '#2B4C6F',
   green: '#4F7A4A', ink: '#2A2522', sky: '#A9C8C6', wood: '#8A5A34', pink: '#DB8FA5',
 };
 

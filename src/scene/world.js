@@ -14,8 +14,8 @@ function brickTexture() {
   const el = document.createElement('canvas');
   el.width = el.height = 256;
   const ctx = el.getContext('2d');
-  ctx.fillStyle = '#B0755A'; ctx.fillRect(0, 0, 256, 256);
-  ['#C98C6A', '#C28463', '#C58868', '#CE9472'].forEach((c, i) => {
+  ctx.fillStyle = '#B9D9B4'; ctx.fillRect(0, 0, 256, 256);
+  ['#CFE6C2', '#C8E1BB', '#CBE3BE', '#D3E9C7'].forEach((c, i) => {
     ctx.fillStyle = c; ctx.fillRect((i % 2) * 128 + 3, (i >> 1) * 128 + 3, 122, 122);
   });
   const t = toTexture(el);
@@ -31,14 +31,14 @@ export function createWorld(container, players) {
   container.append(renderer.domElement);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#A9B06A');
+  scene.background = new THREE.Color('#8FCFCB');
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 80);
   const eye = fromView(0, Math.cos(ELEVATION) * 35);
   camera.position.set(eye.x, Math.sin(ELEVATION) * 35, eye.z);
   camera.lookAt(0, 0, 0);
 
-  scene.add(new THREE.HemisphereLight('#FFF6E4', '#C99B6B', 2.1));
-  const sun = new THREE.DirectionalLight('#FFE2B4', 2.1);
+  scene.add(new THREE.HemisphereLight('#FFFFFF', '#E9DCC4', 2.0));
+  const sun = new THREE.DirectionalLight('#FFF3DC', 1.8);
   sun.position.set(-4, 14, 9);
   sun.castShadow = true;
   sun.shadow.mapSize.setScalar(touch ? 1024 : 2048);
@@ -50,7 +50,7 @@ export function createWorld(container, players) {
     const m = add(scene, new THREE.CircleGeometry(radius, 48), material, 0, y, 0, -Math.PI / 2);
     m.castShadow = false;
   };
-  ground(40, mat('#A9B06A'), -0.46);
+  ground(40, mat('#8FCFCB'), -0.46);
   ground(9.2, new THREE.MeshStandardMaterial({ map: brickTexture(), roughness: 0.95 }), -0.43);
 
   const board = createBoard();
