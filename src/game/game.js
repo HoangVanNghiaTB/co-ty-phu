@@ -9,7 +9,7 @@ export const RULES = {
   sellRate: 0.5, takeoverRate: 2, maxFestival: 5,
 };
 
-const SAVE_VERSION = 3; // tăng lên khi đổi bàn cờ hoặc luật khiến ván cũ không còn đúng
+const SAVE_VERSION = 4; // tăng lên khi đổi bàn cờ hoặc luật khiến ván cũ không còn đúng
 
 const HOSPITAL = TILES.findIndex((t) => t.type === 'hospital');
 const LANDS = SIDES.flat();
