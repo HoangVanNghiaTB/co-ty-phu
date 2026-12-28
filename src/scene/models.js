@@ -95,25 +95,40 @@ export function curvedRoof(half, height, lift) {
 
 export function createPagoda() {
   const g = new THREE.Group();
-  const wood = mat('#A65A30'), red = mat('#D93A2B'), stone = mat('#D2CBBB');
+  const wood = mat('#A65A30'), red = mat('#D93A2B'), stone = mat('#E4DDCB');
   const tile = mat('#E0492F', { side: THREE.DoubleSide }), gold = mat('#F5B31F');
-  add(g, cyl(0.24, 0.28, 0.95, 14), stone, 0, 0.45);
-  for (let i = 0; i < 4; i++) {
-    const a = (i * Math.PI) / 2 + Math.PI / 4;
-    add(g, box(0.09, 0.75, 0.09), wood, Math.cos(a) * 0.38, 0.72, Math.sin(a) * 0.38, Math.sin(a) * 0.75, 0, -Math.cos(a) * 0.75);
+  const FLOOR = 1.32; // sàn cao để thấy rõ cây cột
+  add(g, cyl(0.4, 0.46, 0.14, 16), stone, 0, 0.12);
+  add(g, cyl(0.25, 0.28, FLOOR, 16), stone, 0, FLOOR / 2);
+  add(g, cyl(0.3, 0.26, 0.08, 16), stone, 0, FLOOR - 0.32);
+  // tám thanh chống xòe ra như cánh sen
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4 + Math.PI / 8;
+    const beam = add(g, box(0.07, 0.5, 0.07), wood, Math.cos(a) * 0.38, FLOOR - 0.2, Math.sin(a) * 0.38);
+    beam.rotation.set(Math.sin(a) * 0.8, 0, -Math.cos(a) * 0.8);
   }
-  add(g, box(1.5, 0.1, 1.5), wood, 0, 1);
-  add(g, box(0.95, 0.6, 0.95), mat('#EFB45E'), 0, 1.35);
-  add(g, box(0.34, 0.46, 0.02), red, 0, 1.3, 0.485);
-  for (const x of [-0.6, 0.6]) for (const z of [-0.6, 0.6]) add(g, cyl(0.045, 0.045, 0.62, 8), red, x, 1.35, z);
-  for (const s of [-1, 1]) { add(g, box(1.4, 0.05, 0.05), red, 0, 1.2, s * 0.68); add(g, box(0.05, 0.05, 1.4), red, s * 0.68, 1.2, 0); }
-  add(g, curvedRoof(1.02, 0.72, 0.22), tile, 0, 1.6);
-  add(g, new THREE.SphereGeometry(0.09, 8, 6), gold, 0, 2.36);
-  // cầu thang ra bờ hồ
-  for (let i = 0; i < 7; i++) add(g, box(0.5, 0.07, 0.17), stone, 0, 0.94 - i * 0.12, 0.84 + i * 0.16);
+  add(g, box(1.36, 0.1, 1.36), wood, 0, FLOOR);
+  add(g, box(1.42, 0.03, 1.42), gold, 0, FLOOR - 0.04);
+  add(g, box(0.86, 0.52, 0.86), mat('#EFB45E'), 0, FLOOR + 0.3);
+  add(g, box(0.3, 0.4, 0.02), red, 0, FLOOR + 0.25, 0.44);
+  for (const s of [-1, 1]) for (const z of [-0.2, 0.2]) add(g, box(0.02, 0.24, 0.22), wood, s * 0.44, FLOOR + 0.32, z);
+  for (const x of [-0.58, 0.58]) for (const z of [-0.58, 0.58]) add(g, cyl(0.04, 0.04, 0.56, 8), red, x, FLOOR + 0.3, z);
+  // lan can, chừa lối lên ở mặt trước
+  add(g, box(1.2, 0.04, 0.04), red, 0, FLOOR + 0.2, -0.62);
+  for (const s of [-1, 1]) { add(g, box(0.04, 0.04, 1.2), red, s * 0.62, FLOOR + 0.2, 0); add(g, box(0.34, 0.04, 0.04), red, s * 0.45, FLOOR + 0.2, 0.62); }
+  add(g, curvedRoof(0.94, 0.3, 0.2), gold, 0, FLOOR + 0.54);
+  add(g, curvedRoof(0.9, 0.6, 0.22), tile, 0, FLOOR + 0.58);
+  add(g, new THREE.SphereGeometry(0.085, 10, 8), gold, 0, FLOOR + 1.22);
+  // cầu thang gạch có hai thành, dẫn ra bờ hồ
+  const STEPS = 9, rise = (FLOOR - 0.2) / STEPS, run = 0.142;
+  for (let i = 0; i < STEPS; i++) {
+    const top = FLOOR - i * rise;
+    add(g, box(0.42, rise * 1.6, run * 1.1), stone, 0, top - rise * 0.8, 0.74 + i * run);
+  }
+  const length = Math.hypot(STEPS * run, FLOOR - 0.2), slope = Math.atan2(FLOOR - 0.2, STEPS * run);
+  for (const s of [-1, 1]) add(g, box(0.06, 0.16, length), mat('#C9603C'), s * 0.24, (FLOOR + 0.2) / 2 + 0.03, 0.7 + (STEPS * run) / 2, slope);
   return g;
 }
-
 export function createPond() {
   const g = new THREE.Group();
   add(g, lathe([[1.98, 0], [2, 0.2], [2.2, 0.2], [2.25, 0]], 40), mat('#D2CBBB', { side: THREE.DoubleSide }));
@@ -206,16 +221,43 @@ export function createLantern(color) {
   return g;
 }
 
-/** Dây đèn lồng nhỏ treo trên thành phố đang có lễ hội. */
+/** Trang trí cho thành phố có lễ hội: cột cờ, dây cờ đuôi nheo, dây đèn lồng, trống và đầu lân. */
 export function createFestoon() {
   const g = new THREE.Group();
-  const xs = [-0.45, -0.15, 0.15, 0.45];
-  add(g, box(1.02, 0.02, 0.02), mat('#5A3A24'), 0, 0.98, 0.34);
-  for (const x of [-0.5, 0.5]) add(g, cyl(0.02, 0.025, 1, 6), mat('#5A3A24'), x, 0.5, 0.34);
-  xs.forEach((x, i) => {
-    const color = i % 2 ? '#E0A526' : '#C23A2E';
-    add(g, new THREE.SphereGeometry(0.095, 8, 6), mat(color), x * 0.85, 0.86, 0.34).scale.y = 1.15;
+  const colors = ['#DB3B2B', '#F5B31F', '#3A9B48', '#2369B3', '#F48FB1'];
+  const FRONT = 0.33, BACK = -0.27;
+  const sag = (x, top, drop) => top - drop * (1 - (x / 0.46) ** 2);
+  const flag = new THREE.Shape([[-0.045, 0], [0.045, 0], [0, -0.13]].map((p) => new THREE.Vector2(...p)));
+  for (const x of [-0.46, 0.46]) for (const [z, h] of [[FRONT, 0.92], [BACK, 1.22]]) {
+    add(g, cyl(0.02, 0.026, h, 8), mat('#DB3B2B'), x, h / 2, z);
+    for (const y of [0.3, 0.6]) add(g, cyl(0.026, 0.028, 0.05, 8), mat('#F5B31F'), x, y * h, z);
+    add(g, new THREE.SphereGeometry(0.038, 8, 6), mat('#F5B31F'), x, h + 0.02, z);
+  }
+  // dây cờ ở phía sau, cao hơn
+  for (let i = 0; i < 9; i++) {
+    const x = -0.4 + i * 0.1;
+    add(g, new THREE.ExtrudeGeometry(flag, { depth: 0.012, bevelEnabled: false }), mat(colors[i % 5]), x, sag(x, 1.2, 0.14), BACK);
+  }
+  // dây đèn lồng ở phía trước
+  for (let i = 0; i < 8; i++) { const x = -0.4 + i * 0.115; add(g, box(0.125, 0.012, 0.012), mat('#8A5A34'), x, sag(x, 0.9, 0.12), FRONT, 0, 0, x * 0.55); }
+  [-0.33, -0.11, 0.11, 0.33].forEach((x, i) => {
+    const y = sag(x, 0.9, 0.12) - 0.1;
+    add(g, new THREE.SphereGeometry(0.075, 10, 8), mat(i % 2 ? '#FFC83D' : '#FF4D3A'), x, y, FRONT).scale.y = 1.15;
+    for (const d of [-0.085, 0.085]) add(g, cyl(0.03, 0.03, 0.02, 8), mat('#E09A1A'), x, y + d, FRONT);
+    add(g, cyl(0.008, 0.014, 0.07, 5), mat('#E09A1A'), x, y - 0.13, FRONT);
   });
+  // trống hội
+  add(g, cyl(0.085, 0.085, 0.13, 14), mat('#DB3B2B'), -0.3, 0.13, FRONT + 0.03, Math.PI / 2); add(g, cyl(0.07, 0.07, 0.145, 14), mat('#FFF1CF'), -0.3, 0.13, FRONT + 0.03, Math.PI / 2);
+  for (const s of [-1, 1]) add(g, box(0.02, 0.1, 0.1), mat('#8A5A34'), -0.3 + s * 0.06, 0.045, FRONT + 0.03, 0, 0, s * 0.3);
+  // đầu lân
+  const lion = new THREE.Group(); lion.position.set(0.28, 0.12, FRONT + 0.04); g.add(lion);
+  add(lion, new THREE.SphereGeometry(0.105, 12, 10), mat('#FF4D3A'), 0, 0, 0);
+  add(lion, box(0.15, 0.03, 0.06), mat('#FFF1CF'), 0, -0.045, 0.085); add(lion, new THREE.SphereGeometry(0.028, 8, 6), mat('#F5B31F'), 0, 0.005, 0.105);
+  for (const s of [-1, 1]) {
+    add(lion, new THREE.SphereGeometry(0.036, 8, 6), mat('#FFFFFF'), s * 0.05, 0.05, 0.08); add(lion, new THREE.SphereGeometry(0.017, 6, 5), mat('#2A2522'), s * 0.05, 0.052, 0.112);
+    add(lion, new THREE.ConeGeometry(0.035, 0.08, 6), mat('#F5B31F'), s * 0.085, 0.1, 0, 0, 0, -s * 0.5);
+  }
+  add(lion, new THREE.ConeGeometry(0.028, 0.09, 6), mat('#3A9B48'), 0, 0.13, 0.02);
   return bake(g);
 }
 

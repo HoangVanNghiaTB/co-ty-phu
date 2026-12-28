@@ -58,7 +58,7 @@ export function createWorld(container, players) {
   const garden = new THREE.Group();
   const pagoda = createPagoda();
   garden.add(createPond(), pagoda);
-  pagoda.rotation.y = Math.PI / 4;
+  pagoda.rotation.y = Math.PI / 4 - 0.95; // cầu thang chếch sang bên, để lộ cây cột
   const middle = bake(garden);
   middle.position.y = TILE_H; middle.scale.setScalar(0.66);
   const far = fromView(0, -0.55); middle.position.x = far.x; middle.position.z = far.z;
@@ -214,6 +214,7 @@ export function createWorld(container, players) {
     const p = tokens[active].position;
     marker.position.set(p.x, p.y + 1.12 + Math.sin(now / 260) * 0.07, p.z);
     marker.rotation.y = now / 700;
+    board.animate(now / 1000);
     renderer.render(scene, camera);
   });
 

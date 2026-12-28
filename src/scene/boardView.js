@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { TILES, GROUPS } from '../data/board.js';
-import { tileLayout, onTile, TILE_W, TILE_D, TILE_H, HALF } from './layout.js';
+import { tileLayout, onTile, fromView, TILE_W, TILE_D, TILE_H, HALF } from './layout.js';
 import { drawArt, C } from './art.js';
 import { createBuilding, createCorner, createFestoon } from './models.js';
 
@@ -57,6 +57,15 @@ function paintTile(ctx, tile, state) {
   ctx.fillRect(0, 0, W, GROUND);
   ctx.fillStyle = 'rgba(255,252,242,.42)';
   ctx.fillRect(0, 0, W, GROUND - 34);
+  if (state?.festival > 1) { // tia nắng vàng tỏa ra sau công trình, và viền vàng quanh ô
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0, 0, W, GROUND); ctx.clip();
+    ctx.fillStyle = '#FFD75E'; ctx.fillRect(0, 0, W, GROUND);
+    ctx.fillStyle = '#FF9F45';
+    for (let i = 0; i < 16; i += 2) { ctx.beginPath(); ctx.moveTo(W / 2, GROUND * 0.55); ctx.arc(W / 2, GROUND * 0.55, W, (i * Math.PI) / 8, ((i + 1) * Math.PI) / 8); ctx.fill(); }
+    ctx.restore();
+    ctx.fillStyle = '#FFEDB0'; ctx.fillRect(0, GROUND, W, STRIP - GROUND);
+  }
   if (!state) {
     drawArt(ctx, tile.art, W / 2 - 76, 6, 152);
   }
@@ -73,6 +82,7 @@ function paintTile(ctx, tile, state) {
   }
   ctx.strokeStyle = C.ink; ctx.lineWidth = 8;
   ctx.strokeRect(2, 2, W - 4, H - 4);
+  if (state?.festival > 1) { ctx.strokeStyle = '#FFC21F'; ctx.lineWidth = 12; ctx.strokeRect(12, 12, W - 24, H - 24); }
 }
 
 /** Mặt giữa: sơn mài đỏ thẫm với các vành hoa văn trống đồng. */
@@ -110,6 +120,50 @@ function label(text) {
   return s;
 }
 
+const badges = new Map();
+/** Biển "Lễ hội" hình dải lụa đỏ viền vàng, lơ lửng trên thành phố. */
+function festivalBadge(level) {
+  if (!badges.has(level)) {
+    const [el, ctx] = canvas(560, 200);
+    ctx.lineJoin = 'round'; ctx.strokeStyle = C.ink; ctx.lineWidth = 9;
+    const shape = (color, d) => { const path = new Path2D(d); ctx.fillStyle = color; ctx.fill(path); ctx.stroke(path); };
+    shape('#A82A1E', 'M10 62 H110 V170 H10 L44 116 Z'); shape('#A82A1E', 'M550 62 H450 V170 H550 L516 116 Z');
+    shape('#E8402E', 'M62 30 H498 V144 H62 Z');
+    ctx.strokeStyle = '#FFD257'; ctx.lineWidth = 6; ctx.strokeRect(76, 44, 408, 86);
+    ctx.fillStyle = '#FFF3CF';
+    drawText(ctx, `Lễ hội ×${level}`, 280, 90, 384, 74, 1);
+    badges.set(level, new THREE.SpriteMaterial({ map: toTexture(el), depthTest: false, transparent: true }));
+  }
+  const s = new THREE.Sprite(badges.get(level));
+  s.scale.set(1.75, 0.625, 1);
+  s.renderOrder = 6;
+  return s;
+}
+
+/** Giấy màu rơi lất phất quanh thành phố có lễ hội. Chỉ tốn một lượt vẽ. */
+function confettiRain() {
+  const COUNT = 26, colors = ['#DB3B2B', '#F5B31F', '#3A9B48', '#2369B3', '#F48FB1'];
+  const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.06, 0.09), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), COUNT);
+  mesh.frustumCulled = false;
+  const bits = Array.from({ length: COUNT }, (_, i) => {
+    mesh.setColorAt(i, new THREE.Color(colors[i % 5]));
+    return { x: (Math.random() - 0.5) * 1.1, z: (Math.random() - 0.5) * 0.7, phase: Math.random(), speed: 0.16 + Math.random() * 0.12 };
+  });
+  const o = new THREE.Object3D();
+  const move = (seconds) => {
+    bits.forEach((b, i) => {
+      const t = (seconds * b.speed + b.phase) % 1;
+      o.position.set(b.x + Math.sin(seconds * 1.6 + i) * 0.06, 1.55 * (1 - t), b.z);
+      o.rotation.set(seconds * 2 + i, seconds * 1.4 + i * 2, 0);
+      o.scale.setScalar(Math.min(1, Math.sin(t * Math.PI) * 4));
+      o.updateMatrix(); mesh.setMatrixAt(i, o.matrix);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+  };
+  move(0);
+  return { mesh, move };
+}
+
 export function createBoard() {
   const group = new THREE.Group();
   const slab = (size, h, y, color) => {
@@ -131,6 +185,9 @@ export function createBoard() {
   flat(inner, inner, new THREE.MeshStandardMaterial({ map: drawCenter(), roughness: 0.6 }), TILE_H - 0.01);
 
   const buildings = TILES.map(() => null);
+  const BADGE_Y = 1.62;
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let festive = null; // { index, badge, height, rain }
   const paints = [];
   const tiles = TILES.map((tile, i) => {
     const t = tileLayout(i);
@@ -162,6 +219,12 @@ export function createBoard() {
 
   return {
     group, tiles,
+    /** Chuyển động nhẹ của lễ hội; không cần vẽ lại bóng. */
+    animate(seconds) {
+      if (!festive || still) return;
+      festive.badge.position.y = festive.height + Math.sin(seconds * 2) * 0.04;
+      festive.rain.move(seconds);
+    },
     /** Làm sáng các ô chọn được và làm tối các ô còn lại; danh sách rỗng thì trở về bình thường. */
     highlight(indices) {
       tiles.forEach((t, i) => {
@@ -178,14 +241,24 @@ export function createBoard() {
       paints[index](state);
       if (old) group.remove(old.mesh);
       buildings[index] = null;
+      if (festive?.index === index) { festive.rain.mesh.dispose(); festive = null; }
       if (!state) return null;
       const mesh = createBuilding(state.houses, state.color);
       const at = onTile(index, 0, -0.53);
       mesh.position.set(at.x, TILE_H, at.z); mesh.rotation.y = tileLayout(index).angle;
       if (state.festival > 1) {
-        const flag = label(`Lễ hội ×${state.festival}`);
-        flag.position.y = 1.35;
-        mesh.add(flag, createFestoon());
+        const badge = festivalBadge(state.festival), rain = confettiRain();
+        // hai cạnh dưới, đoạn gần góc: đẩy biển vào khoảng trống giữa bàn để không che giá ô phía sau
+        const side = index < 8 ? 1 : index > 24 ? -1 : 0;
+        const depth = side === 1 ? index - 3 : 29 - index;
+        if (side && depth > 0) {
+          const { x, z } = fromView(side * (0.55 + depth * 0.2), 0);
+          badge.position.set(x, 0, z).applyAxisAngle(new THREE.Vector3(0, 1, 0), -tileLayout(index).angle);
+        }
+        const height = BADGE_Y - (side && depth > 0 ? depth * 0.15 : 0);
+        badge.position.y = height;
+        mesh.add(createFestoon(), badge, rain.mesh);
+        festive = { index, badge, height, rain };
       }
       group.add(mesh);
       buildings[index] = { mesh, key, look: `${state.color}${state.houses}` };
