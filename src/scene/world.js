@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createBoard, toTexture } from './boardView.js';
-import { bake, createPagoda, createPond, createBamboo, createLantern, createToken, add, mat } from './models.js';
+import { bake, createPagoda, createPond, createBamboo, createLantern, createToken, createMarker, add, mat } from './models.js';
 import { createDice } from './dice.js';
 import { slotPosition, onTile, fromView, HALF, TILE_H } from './layout.js';
 
@@ -83,8 +83,8 @@ export function createWorld(container, players) {
     scene.add(g);
     return g;
   });
-  const marker = add(scene, new THREE.ConeGeometry(0.16, 0.3, 4), mat('#FFFFFF', { emissiveIntensity: 0.5 }), 0, 1, 0, Math.PI);
-  marker.castShadow = false;
+  const marker = createMarker();
+  scene.add(marker);
   let active = 0;
   const api = { timeScale: 1 }; // timeScale chỉ dùng khi kiểm thử
 
@@ -92,18 +92,18 @@ export function createWorld(container, players) {
     const { x, z } = slotPosition(index, slot);
     tokens[slot].position.set(x, TILE_H, z);
     tokens[slot].rotation.y = -Math.PI / 2;
-    tokens[slot].scale.setScalar(SCALE);
+    tokens[slot].scale.setScalar(sizeOf(slot));
   }
 
   // ---- chuyển động ----
-  const SCALE = 0.95;
+  const sizeOf = (slot) => (slot === active ? 1.2 : 0.95); // người đang đi to hơn hẳn
   const running = new Set();
   function animate(duration, step) {
     return new Promise((resolve) => running.add({ time: 0, duration, step, resolve }));
   }
 
   async function hop(slot, index, duration, height) {
-    const g = tokens[slot];
+    const g = tokens[slot], size = sizeOf(slot);
     const from = g.position.clone();
     const to = slotPosition(index, slot);
     const heading = g.rotation.y;
@@ -113,7 +113,7 @@ export function createWorld(container, players) {
       const arc = Math.sin(t * Math.PI);
       g.position.set(from.x + (to.x - from.x) * k, TILE_H + arc * height, from.z + (to.z - from.z) * k);
       g.rotation.y = heading + turn * Math.min(1, t * 2);
-      g.scale.set(SCALE * (1 - arc * 0.06), SCALE * (1 + arc * 0.12), SCALE * (1 - arc * 0.06));
+      g.scale.set(size * (1 - arc * 0.06), size * (1 + arc * 0.12), size * (1 - arc * 0.06));
     });
   }
 
@@ -212,7 +212,7 @@ export function createWorld(container, players) {
       if (t === 1) { running.delete(a); a.resolve(); }
     }
     const p = tokens[active].position;
-    marker.position.set(p.x, p.y + 1.12 + Math.sin(now / 260) * 0.07, p.z);
+    marker.position.set(p.x, p.y + 1.3 + Math.sin(now / 260) * 0.07, p.z);
     marker.rotation.y = now / 700;
     board.animate(now / 1000);
     renderer.render(scene, camera);
@@ -228,7 +228,15 @@ export function createWorld(container, players) {
     flyToken: fly,
     highlight: board.highlight,
     setTarget: board.setTarget,
-    setActive(slot) { active = slot; marker.material.color.set(players[slot].color); marker.material.emissive.set(players[slot].color); },
+    setActive(slot) {
+      active = slot;
+      marker.material.color.set(players[slot].color); marker.material.emissive.set(players[slot].color);
+      tokens.forEach((t, i) => {
+        t.userData.setLayer(i === slot ? 30 : 10 + i * 4); // người đang đi nằm trên cùng
+        const from = t.scale.x, to = sizeOf(i);
+        if (from !== to) animate(0.25, (k) => t.scale.setScalar(from + (to - from) * smooth(k)));
+      });
+    },
     showTokens(slots) { tokens.forEach((t, i) => { t.visible = slots.includes(i); }); renderer.shadowMap.needsUpdate = true; },
     onPick: () => {},
   });

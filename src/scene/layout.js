@@ -36,10 +36,10 @@ export function onTile(index, u, v) {
   return { x: t.x + o.x, z: t.z + o.z };
 }
 
-/** Chỗ đứng của từng quân cờ, để 4 quân không che nhau và không che chữ. */
+/** Chỗ đứng của từng quân cờ, so le để 4 quân ít che nhau và ít che chữ. */
 export function slotPosition(index, slot) {
   const lane = slot - 1.5;
   return tileLayout(index).corner
-    ? onTile(index, lane * 0.36, 0.08)
-    : onTile(index, lane * 0.22, slot % 2 ? -0.36 : -0.26);
+    ? onTile(index, lane * 0.5, Math.abs(lane) < 1 ? 0.08 : -0.12)
+    : onTile(index, lane * 0.29, slot % 2 ? -0.42 : -0.2);
 }

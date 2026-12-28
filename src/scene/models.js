@@ -19,12 +19,23 @@ const lathe = (points, n) => new THREE.LatheGeometry(points.map((p) => new THREE
 const SHARED = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.8, side: THREE.DoubleSide });
 
 // Viền mực như tranh khắc gỗ: vẽ thêm mặt sau của vật, phình ra một chút, nên vật nào cũng tách khỏi nền.
-const OUTLINE = new THREE.MeshBasicMaterial({ color: '#2A2522', side: THREE.BackSide });
-OUTLINE.onBeforeCompile = (shader) => {
-  shader.vertexShader = shader.vertexShader
-    .replace('#include <common>', '#include <common>\nattribute vec3 swell;')
-    .replace('#include <begin_vertex>', 'vec3 transformed = position + swell * 0.024;');
-};
+function hull(color, width, extra) {
+  const material = new THREE.MeshBasicMaterial({ color, side: THREE.BackSide, ...extra });
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec3 swell;')
+      .replace('#include <begin_vertex>', `vec3 transformed = position + swell * ${width};`);
+  };
+  material.customProgramCacheKey = () => `hull${width}`;
+  return material;
+}
+const OUTLINE = hull('#2A2522', 0.024);
+
+// Quân cờ vẽ sau cùng (nhóm trong suốt) và có thêm viền trắng như hình dán, để không bị nhà cửa che.
+const TOKEN_BODY = SHARED.clone();
+Object.assign(TOKEN_BODY, { transparent: true, forceSinglePass: true });
+const TOKEN_INK = hull('#2A2522', 0.024, { transparent: true });
+const TOKEN_HALO = hull('#FFFFFF', 0.065, { transparent: true, depthWrite: false });
 
 /** Hướng phình ở mỗi đỉnh: trung bình các mặt cùng chung điểm đó, để viền liền ở góc cạnh. */
 function addSwell(g) {
@@ -204,8 +215,24 @@ export function createToken(id, color) {
   add(g, cyl(0.23, 0.25, 0.06, 24), mat(color), 0, 0.03);
   TOKENS[id](g, color);
   const token = new THREE.Group();
-  token.add(bake(g));
+  const body = bake(g), ink = body.children[0];
+  const halo = new THREE.Mesh(body.geometry, TOKEN_HALO);
+  body.material = TOKEN_BODY; ink.material = TOKEN_INK;
+  body.receiveShadow = false; // bóng nhà không làm tối quân cờ
+  token.add(halo, body);
+  /** Thứ tự vẽ: số lớn hơn thì nằm trên. Mỗi quân bắt đầu bằng việc xóa độ sâu nên luôn đè lên những gì vẽ trước. */
+  token.userData.setLayer = (order) => { halo.renderOrder = order; ink.renderOrder = body.renderOrder = order + 1; };
+  halo.onBeforeRender = (renderer) => renderer.clearDepth();
   return token;
+}
+
+/** Mũi tên chỉ người đang đi, vẽ sau mọi quân cờ. */
+export function createMarker() {
+  const m = outline(new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.36, 4), mat('#FFFFFF', { emissiveIntensity: 0.5, transparent: true })));
+  m.children[0].material = TOKEN_INK;
+  m.rotation.x = Math.PI;
+  m.renderOrder = m.children[0].renderOrder = 40;
+  return m;
 }
 
 export function createLantern(color) {
