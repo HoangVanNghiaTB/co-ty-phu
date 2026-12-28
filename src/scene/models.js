@@ -31,11 +31,10 @@ function hull(color, width, extra) {
 }
 const OUTLINE = hull('#2A2522', 0.024);
 
-// Quân cờ vẽ sau cùng (nhóm trong suốt) và có thêm viền trắng như hình dán, để không bị nhà cửa che.
+// Quân cờ vẽ sau cùng (nhóm trong suốt) để không bị nhà cửa che.
 const TOKEN_BODY = SHARED.clone();
 Object.assign(TOKEN_BODY, { transparent: true, forceSinglePass: true });
 const TOKEN_INK = hull('#2A2522', 0.024, { transparent: true });
-const TOKEN_HALO = hull('#FFFFFF', 0.065, { transparent: true, depthWrite: false });
 
 /** Hướng phình ở mỗi đỉnh: trung bình các mặt cùng chung điểm đó, để viền liền ở góc cạnh. */
 function addSwell(g) {
@@ -216,13 +215,12 @@ export function createToken(id, color) {
   TOKENS[id](g, color);
   const token = new THREE.Group();
   const body = bake(g), ink = body.children[0];
-  const halo = new THREE.Mesh(body.geometry, TOKEN_HALO);
   body.material = TOKEN_BODY; ink.material = TOKEN_INK;
   body.receiveShadow = false; // bóng nhà không làm tối quân cờ
-  token.add(halo, body);
+  token.add(body);
   /** Thứ tự vẽ: số lớn hơn thì nằm trên. Mỗi quân bắt đầu bằng việc xóa độ sâu nên luôn đè lên những gì vẽ trước. */
-  token.userData.setLayer = (order) => { halo.renderOrder = order; ink.renderOrder = body.renderOrder = order + 1; };
-  halo.onBeforeRender = (renderer) => renderer.clearDepth();
+  token.userData.setLayer = (order) => { ink.renderOrder = order; body.renderOrder = order + 1; };
+  ink.onBeforeRender = (renderer) => renderer.clearDepth();
   return token;
 }
 

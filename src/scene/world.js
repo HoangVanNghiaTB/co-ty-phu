@@ -88,9 +88,30 @@ export function createWorld(container, players) {
   let active = 0;
   const api = { timeScale: 1 }; // timeScale chỉ dùng khi kiểm thử
 
+  // ---- chỗ đứng ----
+  const standing = players.map(() => null); // ô mỗi quân đang đứng, null khi đang di chuyển
+  const slides = players.map(() => 0); // tăng lên để hủy lần nhích chỗ đang dở
+  function spot(slot) {
+    const group = tokens.flatMap((t, i) => (t.visible && standing[i] === standing[slot] ? [i] : []));
+    return slotPosition(standing[slot], group.indexOf(slot), group.length);
+  }
+  /** Các quân đang đứng yên nhích về đúng chỗ khi có quân tới hoặc rời ô. */
+  function settle(except) {
+    tokens.forEach((t, i) => {
+      if (i === except || !t.visible || standing[i] == null) return;
+      const { x, z } = spot(i), from = t.position.clone(), id = ++slides[i];
+      if (Math.hypot(x - from.x, z - from.z) < 0.001) return;
+      animate(0.2, (k) => { if (slides[i] === id) t.position.set(from.x + (x - from.x) * smooth(k), TILE_H, from.z + (z - from.z) * smooth(k)); });
+    });
+  }
+  function leave(slot) { slides[slot]++; standing[slot] = null; settle(slot); }
+
   function placeToken(slot, index) {
-    const { x, z } = slotPosition(index, slot);
+    slides[slot]++;
+    standing[slot] = index;
+    const { x, z } = spot(slot);
     tokens[slot].position.set(x, TILE_H, z);
+    settle(slot);
     tokens[slot].rotation.y = -Math.PI / 2;
     tokens[slot].scale.setScalar(sizeOf(slot));
   }
@@ -102,10 +123,9 @@ export function createWorld(container, players) {
     return new Promise((resolve) => running.add({ time: 0, duration, step, resolve }));
   }
 
-  async function hop(slot, index, duration, height) {
+  async function hop(slot, to, duration, height) {
     const g = tokens[slot], size = sizeOf(slot);
     const from = g.position.clone();
-    const to = slotPosition(index, slot);
     const heading = g.rotation.y;
     const turn = angleDelta(heading, Math.atan2(to.x - from.x, to.z - from.z));
     await animate(duration, (t) => {
@@ -120,19 +140,23 @@ export function createWorld(container, players) {
   /** Bay lên rồi lượn theo `path` quanh bàn cờ, hạ xuống ô cuối. */
   async function fly(slot, path, onReach) {
     if (!path.length) return;
+    leave(slot);
     let reached = 0;
     const g = tokens[slot];
-    const points = [g.position.clone(), ...path.map((i) => { const { x, z } = slotPosition(i, slot); return new THREE.Vector3(x, TILE_H, z); })];
+    const points = [g.position.clone().setY(TILE_H), ...path.map((i) => { const { x, z } = slotPosition(i); return new THREE.Vector3(x, TILE_H, z); })];
+    standing[slot] = path.at(-1);
+    points[path.length].copy(spot(slot)).setY(TILE_H);
     await animate(1 + path.length * 0.06, (t) => {
       const at = smooth(t) * path.length;
       const k = Math.min(Math.floor(at), path.length - 1);
       const a = points[k], b = points[k + 1];
       g.position.lerpVectors(a, b, at - k);
       g.position.y = TILE_H + Math.min(1, Math.sin(t * Math.PI) * 1.8) * 1.5;
-      while (reached < Math.floor(at)) onReach?.(path[reached++]);
+      while (reached < Math.floor(at)) { const tile = path[reached++]; onReach?.(tile); }
       g.rotation.y += angleDelta(g.rotation.y, Math.atan2(b.x - a.x, b.z - a.z)) * 0.25;
     });
     g.position.copy(points.at(-1));
+    settle(slot);
   }
 
   function setTile(index, state) {
@@ -223,7 +247,12 @@ export function createWorld(container, players) {
     burst,
     rollDice: (values) => dice.roll(values, animate),
     async moveToken(slot, path, onStep) {
-      for (const index of path) { await hop(slot, index, 0.24, 0.5); onStep?.(index); }
+      leave(slot);
+      for (const [i, index] of path.entries()) {
+        if (i === path.length - 1) { standing[slot] = index; settle(slot); } // nhường chỗ trước khi quân đáp xuống
+        await hop(slot, standing[slot] == null ? slotPosition(index) : spot(slot), 0.24, 0.5);
+        onStep?.(index);
+      }
     },
     flyToken: fly,
     highlight: board.highlight,
@@ -237,7 +266,7 @@ export function createWorld(container, players) {
         if (from !== to) animate(0.25, (k) => t.scale.setScalar(from + (to - from) * smooth(k)));
       });
     },
-    showTokens(slots) { tokens.forEach((t, i) => { t.visible = slots.includes(i); }); renderer.shadowMap.needsUpdate = true; },
+    showTokens(slots) { tokens.forEach((t, i) => { t.visible = slots.includes(i); }); settle(); renderer.shadowMap.needsUpdate = true; },
     onPick: () => {},
   });
   return api;

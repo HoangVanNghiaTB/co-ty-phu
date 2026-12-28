@@ -36,10 +36,9 @@ export function onTile(index, u, v) {
   return { x: t.x + o.x, z: t.z + o.z };
 }
 
-/** Chỗ đứng của từng quân cờ, so le để 4 quân ít che nhau và ít che chữ. */
-export function slotPosition(index, slot) {
-  const lane = slot - 1.5;
-  return tileLayout(index).corner
-    ? onTile(index, lane * 0.5, Math.abs(lane) < 1 ? 0.08 : -0.12)
-    : onTile(index, lane * 0.29, slot % 2 ? -0.42 : -0.2);
+/** Chỗ đứng trên phần tên ô: một mình thì ở chính giữa, `count` quân thì so le để ít che nhau. */
+export function slotPosition(index, k = 0, count = 1) {
+  const lane = k - (count - 1) / 2;
+  if (tileLayout(index).corner) return onTile(index, lane * 0.5, count === 1 ? 0.34 : count > 2 && Math.abs(lane) < 1 ? 0.42 : 0.2);
+  return onTile(index, lane * (count > 2 ? 0.29 : 0.44), count === 1 ? 0.06 : k % 2 ? 0.02 : 0.26);
 }

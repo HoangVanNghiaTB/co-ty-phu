@@ -36,8 +36,8 @@ test('các ô liền kề nhau và quân đứng trong bàn cờ', () => {
     const b = tileLayout((i + 1) % 32);
     const d = Math.hypot(a.x - b.x, a.z - b.z);
     assert.ok(d >= 0.99 && d <= 1.31, `ô ${i}: ${d}`);
-    for (let s = 0; s < 4; s++) {
-      const p = slotPosition(i, s);
+    for (let n = 1; n <= 4; n++) for (let s = 0; s < n; s++) {
+      const p = slotPosition(i, s, n);
       assert.ok(Math.max(Math.abs(p.x), Math.abs(p.z)) < HALF);
     }
   }
