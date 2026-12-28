@@ -16,7 +16,7 @@ Low-poly 3D kết hợp màu tranh Đông Hồ. Mọi mô hình dựng bằng co
 - 4 góc màn hình là 4 người chơi, giữa bàn là xúc xắc và nút tung.
 - Mỗi ô có ba phần: công trình 3D ở phía xa, tên ở giữa, số tiền ở phía gần người xem. Chữ luôn xuôi chiều.
 - Ô chưa có chủ hiện giá mua màu đỏ. Ô đã có chủ hiện tiền thuê trên nền màu của chủ.
-- 4 ô góc là công trình 3D: cổng tam quan, bệnh viện, công viên có vòng đu quay, sân bay.
+- 4 ô góc là công trình 3D: cổng làng tam quan, bệnh viện có xe cứu thương, công viên có vòng đu quay, sân bay có đường băng và đài kiểm soát.
 
 ### Bảng màu
 

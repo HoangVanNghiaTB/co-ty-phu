@@ -37,7 +37,11 @@ function addSwell(g) {
     if (!sums.has(k)) sums.set(k, new THREE.Vector3());
     sums.get(k).add(n.fromBufferAttribute(normal, i));
   }
-  for (const v of sums.values()) v.normalize();
+  // chi tiết nhỏ thì viền mảnh hơn, kẻo mực lấp hết hình
+  g.computeBoundingBox();
+  const s = g.boundingBox.getSize(n);
+  const thin = Math.min(1, Math.max(0.3, Math.min(Math.max(s.x, s.y), Math.max(s.y, s.z), Math.max(s.x, s.z)) / 0.16));
+  for (const v of sums.values()) v.normalize().multiplyScalar(thin);
   const out = new Float32Array(p.count * 3);
   for (let i = 0; i < p.count; i++) sums.get(key(i)).toArray(out, i * 3);
   g.setAttribute('swell', new THREE.BufferAttribute(out, 3));
@@ -303,43 +307,135 @@ export function createBuilding(level, color) {
 }
 
 /** Bốn công trình góc, mặt trước hướng +z (sẽ được xoay về phía camera). */
+const BLUE = '#2369B3', TILE_RED = '#E0492F', STONE = '#D8D0BE', WOOD = '#8A5A34', PINK = '#F48FB1';
+const ball = (r, n = 10) => new THREE.SphereGeometry(r, n, Math.max(6, n - 2));
+
+/** Cây tán tròn nhiều lớp. */
+function roundTree(g, x, z, s = 1, color = LEAF, light = '#7CC95B') {
+  add(g, cyl(0.025 * s, 0.045 * s, 0.26 * s, 6), mat(WOOD), x, 0.13 * s, z);
+  add(g, new THREE.IcosahedronGeometry(0.17 * s, 1), mat(color), x, 0.34 * s, z);
+  add(g, new THREE.IcosahedronGeometry(0.12 * s, 1), mat(light), x + 0.03 * s, 0.48 * s, z + 0.02 * s);
+}
+const bush = (g, x, z, r = 0.08, color = LEAF) => add(g, new THREE.IcosahedronGeometry(r, 1), mat(color), x, r * 0.7, z);
+
+/** Mái ngói cong có diềm vàng và bờ nóc. */
+function templeRoof(g, half, h, x, y, z, depth = 0.7) {
+  add(g, curvedRoof(half * 1.06, h * 0.5, half * 0.24), mat(GOLD), x, y, z).scale.z = depth;
+  add(g, curvedRoof(half, h, half * 0.26), mat(TILE_RED), x, y + 0.03, z).scale.z = depth;
+  add(g, box(half * 0.62, 0.05, 0.05), mat(GOLD), x, y + h + 0.02, z);
+  for (const s of [-1, 1]) add(g, new THREE.ConeGeometry(0.035, 0.13, 5), mat(GOLD), x + s * half * 0.32, y + h + 0.07, z, 0, 0, -s * 0.5);
+}
+
+/** Hình phẳng có bề dày, dựng từ các điểm [x, y]. */
+function slab(points, depth) {
+  const shape = new THREE.Shape(points.map((p) => new THREE.Vector2(...p)));
+  return new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false });
+}
+
 const CORNERS = {
-  start(g) { // cổng tam quan
-    for (const [x, h] of [[-0.62, 0.55], [-0.28, 0.8], [0.28, 0.8], [0.62, 0.55]]) add(g, box(0.14, h, 0.18), mat(RED), x, h / 2, 0);
-    for (const s of [-1, 1]) add(g, curvedRoof(0.28, 0.16, 0.08), mat(GOLD), s * 0.47, 0.55, 0);
-    add(g, box(0.8, 0.18, 0.2), mat(GOLD), 0, 0.84, 0);
-    add(g, box(0.5, 0.1, 0.02), mat(RED), 0, 0.84, 0.11);
-    add(g, curvedRoof(0.5, 0.26, 0.13), mat('#E0492F'), 0, 0.93, 0).scale.z = 0.7;
-    add(g, new THREE.SphereGeometry(0.05, 8, 6), mat(GOLD), 0, 1.22, 0);
-    for (const s of [-1, 1]) add(g, new THREE.SphereGeometry(0.08, 8, 6), mat('#D8483A'), s * 0.47, 0.4, 0.06);
+  start(g) { // cổng làng tam quan: nền đá, hai tầng mái, cờ hội và đèn lồng
+    add(g, box(1.5, 0.06, 0.5), mat(STONE), 0, 0.03, 0);
+    add(g, box(0.5, 0.03, 0.62), mat(RED), 0, 0.065, 0.12); // thảm đỏ
+    for (const s of [-1, 1]) {
+      add(g, box(0.34, 0.5, 0.2), mat('#FFE9B8'), s * 0.52, 0.31, 0);
+      add(g, cyl(0.1, 0.1, 0.22, 16), mat('#7A3B24'), s * 0.52, 0.32, 0, Math.PI / 2);
+      add(g, box(0.2, 0.26, 0.22), mat('#7A3B24'), s * 0.52, 0.19, 0);
+      templeRoof(g, 0.27, 0.17, s * 0.52, 0.56, 0, 0.8);
+      add(g, cyl(0.055, 0.06, 0.86, 10), mat(RED), s * 0.28, 0.49, 0.04);
+      add(g, cyl(0.08, 0.09, 0.08, 10), mat(STONE), s * 0.28, 0.1, 0.04);
+      add(g, cyl(0.07, 0.055, 0.05, 10), mat(GOLD), s * 0.28, 0.88, 0.04);
+      // đèn lồng
+      add(g, cyl(0.008, 0.008, 0.12, 4), mat(INK), s * 0.15, 0.76, 0.12);
+      const lamp = add(g, ball(0.07), mat('#FF5A45'), s * 0.15, 0.65, 0.12); lamp.scale.y = 1.15;
+      add(g, cyl(0.03, 0.03, 0.03, 8), mat(GOLD), s * 0.15, 0.73, 0.12);
+      // cờ hội năm màu
+      add(g, cyl(0.014, 0.018, 1.05, 6), mat(WOOD), s * 0.74, 0.5, 0.12);
+      [['#3A9B48', 0.25], ['#F5B31F', 0.18], ['#DB3B2B', 0.11]].forEach(([c, w], i) => add(g, box(w, w, 0.012 + i * 0.012), mat(c), s * 0.74 - s * 0.14, 0.86, 0.12));
+      bush(g, s * 0.62, 0.2, 0.07);
+    }
+    add(g, box(0.72, 0.16, 0.2), mat(RED), 0, 0.9, 0.02);
+    add(g, box(0.46, 0.11, 0.03), mat(GOLD), 0, 0.9, 0.13); add(g, box(0.38, 0.05, 0.03), mat(RED), 0, 0.9, 0.14);
+    templeRoof(g, 0.46, 0.2, 0, 0.97, 0, 0.75);
+    add(g, box(0.4, 0.13, 0.2), mat('#FFE9B8'), 0, 1.19, 0);
+    templeRoof(g, 0.32, 0.2, 0, 1.24, 0, 0.8);
   },
-  hospital(g) {
-    add(g, box(1.24, 0.5, 0.42), mat(WHITE), 0, 0.25, 0);
-    add(g, box(0.46, 0.9, 0.5), mat(WHITE), 0, 0.45, 0);
-    add(g, box(1.28, 0.05, 0.46), mat(LEAF), 0, 0.52, 0);
-    add(g, box(0.5, 0.05, 0.54), mat(LEAF), 0, 0.92, 0);
-    add(g, box(0.27, 0.09, 0.03), mat('#3F8A4E'), 0, 0.68, 0.26); add(g, box(0.09, 0.27, 0.03), mat('#3F8A4E'), 0, 0.68, 0.26);
-    add(g, box(0.22, 0.26, 0.02), mat('#2B4C6F'), 0, 0.13, 0.26); add(g, box(0.34, 0.04, 0.16), mat(LEAF), 0, 0.3, 0.32);
-    for (const x of [-0.5, -0.33, 0.33, 0.5]) for (const y of [0.15, 0.36]) add(g, box(0.1, 0.1, 0.02), mat('#6FA3AE'), x, y, 0.22);
-    tree(g, -0.62, 0.36, 0.7); tree(g, 0.62, 0.36, 0.7);
+  hospital(g) { // khối chính, hai cánh, sảnh đón và xe cứu thương
+    const wing = (x, w, h) => {
+      add(g, box(w, h, 0.42), mat(WHITE), x, h / 2, -0.06);
+      for (let y = 0.17; y < h - 0.05; y += 0.19) { add(g, box(w * 0.82, 0.1, 0.02), mat('#54B6D6'), x, y, 0.155); for (let k = -1; k <= 1; k++) add(g, box(0.018, 0.1, 0.03), mat(WHITE), x + k * w * 0.21, y, 0.157); }
+      add(g, box(w + 0.05, 0.05, 0.47), mat('#35B37E'), x, h + 0.025, -0.06);
+      add(g, box(w - 0.06, 0.02, 0.36), mat('#DFF3E8'), x, h + 0.055, -0.06);
+    };
+    wing(-0.62, 0.44, 0.46); wing(0.3, 0.44, 0.46); wing(-0.16, 0.5, 0.82);
+    // biển chữ thập trên nóc
+    add(g, box(0.36, 0.34, 0.05), mat(WHITE), -0.16, 1.06, -0.02);
+    for (const [w, h] of [[0.24, 0.085], [0.085, 0.24]]) add(g, box(w, h, 0.03), mat('#1FA463'), -0.16, 1.06, 0.02);
+    // sảnh đón
+    add(g, box(0.4, 0.045, 0.24), mat('#35B37E'), -0.16, 0.3, 0.26);
+    for (const s of [-1, 1]) add(g, cyl(0.018, 0.018, 0.28, 6), mat(WHITE), -0.16 + s * 0.17, 0.14, 0.35);
+    add(g, box(0.26, 0.24, 0.03), mat('#2C7FA8'), -0.16, 0.12, 0.16); add(g, box(0.015, 0.24, 0.04), mat(WHITE), -0.16, 0.12, 0.163);
+    // điều hòa, bồn nước trên mái
+    add(g, box(0.12, 0.08, 0.1), mat(STONE), -0.68, 0.56, -0.1); add(g, cyl(0.05, 0.05, 0.11, 10), mat('#8FB7C9'), 0.34, 0.57, -0.1);
+    // xe cứu thương
+    const car = new THREE.Group(); car.position.set(0.3, 0, 0.42); car.rotation.y = -0.35; g.add(car);
+    add(car, box(0.27, 0.17, 0.17), mat(WHITE), -0.05, 0.15, 0); add(car, box(0.12, 0.12, 0.17), mat(WHITE), 0.13, 0.125, 0);
+    add(car, box(0.06, 0.06, 0.15), mat('#54B6D6'), 0.165, 0.16, 0); add(car, box(0.4, 0.035, 0.18), mat('#1FA463'), 0, 0.12, 0);
+    add(car, box(0.07, 0.035, 0.08), mat('#FF5A45'), 0.03, 0.255, 0);
+    for (const x of [-0.12, 0.13]) for (const s of [-1, 1]) add(car, cyl(0.04, 0.04, 0.03, 10), mat(INK), x, 0.04, s * 0.085, Math.PI / 2);
+    roundTree(g, -0.86, 0.2, 0.8); roundTree(g, -0.5, 0.36, 0.6, '#3F9E50');
+    for (const x of [-0.72, -0.62, 0.02]) bush(g, x, 0.27, 0.055, '#6CC04A');
   },
-  park(g) { // vòng đu quay, cây và ghế đá
-    const metal = mat(WHITE);
-    for (const s of [-1, 1]) for (const r of [-0.35, 0.35]) add(g, box(0.05, 0.8, 0.05), mat(RED), Math.sign(r) * 0.17, 0.36, s * 0.1 - 0.12, 0, 0, r);
-    add(g, new THREE.TorusGeometry(0.47, 0.025, 5, 24), mat(GOLD), 0, 0.74, -0.06); add(g, new THREE.TorusGeometry(0.47, 0.025, 5, 24), mat(GOLD), 0, 0.74, -0.18);
-    for (let i = 0; i < 4; i++) add(g, box(0.92, 0.025, 0.025), metal, 0, 0.74, -0.12, 0, 0, (i * Math.PI) / 4);
-    for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4; add(g, box(0.13, 0.12, 0.14), mat([RED, '#2369B3', '#3A9B48', '#E77BA3'][i % 4]), Math.cos(a) * 0.47, 0.71 + Math.sin(a) * 0.47, -0.12); }
-    tree(g, -0.66, 0.02, 1.05); tree(g, 0.68, 0, 1.15); tree(g, -0.42, 0.28, 0.7);
-    add(g, box(0.32, 0.04, 0.12), mat('#8A5A34'), 0.36, 0.12, 0.3); for (const x of [0.24, 0.48]) add(g, box(0.04, 0.12, 0.1), mat(INK), x, 0.06, 0.3);
+  park(g) { // vòng đu quay, hồ nhỏ, cây hoa và bóng bay
+    const Y = 0.72, R = 0.46, cabins = [RED, BLUE, GOLD, PINK, '#3A9B48', '#F08326', '#8E6BC0', '#45B5C4'];
+    for (const z of [-0.2, 0.02]) {
+      add(g, new THREE.TorusGeometry(R, 0.022, 6, 32), mat(WHITE), 0, Y, z);
+      add(g, new THREE.TorusGeometry(R * 0.55, 0.014, 5, 24), mat(PINK), 0, Y, z);
+      for (const s of [-1, 1]) add(g, cyl(0.022, 0.03, 0.82, 6), mat(RED), s * 0.16, 0.36, z + Math.sign(z + 0.1) * 0.05, 0, 0, s * 0.42);
+    }
+    for (let i = 0; i < 4; i++) for (const z of [-0.2, 0.02]) add(g, box(R * 2, 0.014, 0.014), mat('#FFD98A'), 0, Y, z, 0, 0, (i * Math.PI) / 4);
+    add(g, cyl(0.06, 0.06, 0.34, 12), mat(GOLD), 0, Y, -0.09, Math.PI / 2);
+    cabins.forEach((c, i) => {
+      const a = (i * Math.PI) / 4 + 0.2, x = Math.cos(a) * R, y = Y + Math.sin(a) * R;
+      add(g, box(0.13, 0.07, 0.15), mat(c), x, y - 0.08, -0.09); add(g, new THREE.ConeGeometry(0.1, 0.06, 6), mat(c), x, y + 0.02, -0.09);
+    });
+    add(g, box(0.66, 0.05, 0.4), mat(STONE), 0, 0.025, -0.09);
+    // hồ nước có vịt con
+    add(g, cyl(0.2, 0.21, 0.04, 20), mat(STONE), 0.62, 0.02, 0.22).scale.z = 0.7; add(g, cyl(0.17, 0.17, 0.045, 20), mat('#4CC3DB'), 0.62, 0.025, 0.22).scale.z = 0.7;
+    add(g, ball(0.04), mat('#FFD23F'), 0.6, 0.07, 0.22); add(g, ball(0.026), mat('#FFD23F'), 0.63, 0.115, 0.22); add(g, new THREE.ConeGeometry(0.012, 0.03, 4), mat('#F08326'), 0.658, 0.112, 0.22, 0, 0, -Math.PI / 2);
+    // bóng bay
+    [[-0.6, 0.62, '#DB3B2B'], [-0.7, 0.55, GOLD], [-0.52, 0.52, BLUE]].forEach(([x, y, c]) => { add(g, ball(0.075), mat(c), x, y, 0.22).scale.y = 1.2; add(g, cyl(0.005, 0.005, y - 0.2, 4), mat(INK), (x - 0.6) / 2, (y + 0.2) / 2 - 0.02, 0.22, 0, 0, -(x + 0.6) * 0.9); });
+    add(g, box(0.12, 0.13, 0.12), mat(PINK), -0.6, 0.12, 0.22); add(g, new THREE.ConeGeometry(0.12, 0.08, 4), mat(WHITE), -0.6, 0.22, 0.22, 0, Math.PI / 4);
+    roundTree(g, -0.62, -0.1, 1.05); roundTree(g, 0.62, -0.1, 1.15, PINK, '#FFC1D6'); roundTree(g, -0.4, 0.06, 0.62, PINK, '#FFC1D6'); roundTree(g, 0.4, 0.06, 0.7);
+    for (const [x, z, c] of [[-0.3, 0.26, RED], [-0.2, 0.3, GOLD], [0.2, 0.3, PINK], [0.31, 0.25, RED]]) { add(g, cyl(0.008, 0.008, 0.07, 4), mat(LEAF), x, 0.035, z); add(g, ball(0.032, 6), mat(c), x, 0.08, z); }
   },
-  airport(g) {
-    add(g, box(0.7, 0.24, 0.34), mat(CREAM), -0.36, 0.12, -0.22); add(g, box(0.74, 0.05, 0.4), mat('#2B4C6F'), -0.36, 0.26, -0.22);
-    add(g, box(0.6, 0.1, 0.02), mat(GLASS), -0.36, 0.13, -0.04);
-    add(g, cyl(0.08, 0.12, 0.75, 8), mat(WHITE), 0.5, 0.37, -0.28); add(g, cyl(0.2, 0.13, 0.17, 8), mat(GLASS), 0.5, 0.82, -0.28); add(g, cyl(0.06, 0.22, 0.1, 8), mat(RED), 0.5, 0.95, -0.28);
-    const plane = new THREE.Group(); plane.position.set(-0.02, 0.3, 0.22); plane.rotation.set(0, 0.45, 0.1); g.add(plane);
-    const hull = add(plane, new THREE.CapsuleGeometry(0.11, 0.62, 4, 10), mat(WHITE), 0, 0, 0, 0, 0, Math.PI / 2); hull.castShadow = true;
-    add(plane, box(0.24, 0.025, 1.02), mat(GOLD), -0.02, -0.02, 0); add(plane, box(0.13, 0.025, 0.42), mat(RED), -0.38, 0.05, 0);
-    add(plane, box(0.17, 0.25, 0.03), mat(RED), -0.38, 0.17, 0, 0, 0, 0.25); add(plane, box(0.1, 0.07, 0.17), mat('#2B4C6F'), 0.34, 0.05, 0);
+  airport(g) { // nhà ga mái vòm kính, đài kiểm soát, máy bay trên đường băng
+    const strip = new THREE.Group(); strip.position.set(0.24, 0, 0.42); strip.rotation.y = 0.32; g.add(strip);
+    add(strip, box(1.3, 0.02, 0.4), mat('#6F7D8C'), 0, 0.01, 0); for (let i = -2; i <= 2; i++) add(strip, box(0.13, 0.012, 0.035), mat(WHITE), i * 0.24, 0.024, 0);
+    // nhà ga
+    add(g, box(0.74, 0.2, 0.3), mat(WHITE), 0.02, 0.1, -0.22); add(g, box(0.68, 0.13, 0.02), mat('#54B6D6'), 0.02, 0.1, -0.065);
+    for (let i = -2; i <= 2; i++) add(g, box(0.018, 0.14, 0.03), mat(WHITE), 0.02 + i * 0.136, 0.1, -0.062);
+    const roof = add(g, new THREE.CylinderGeometry(0.21, 0.21, 0.8, 18, 1, false, 0, Math.PI), mat(BLUE), 0.02, 0.19, -0.22, 0, 0, Math.PI / 2); roof.scale.x = 0.62;
+    for (const x of [-0.2, 0.02, 0.24]) add(g, new THREE.CylinderGeometry(0.218, 0.218, 0.03, 18, 1, false, 0, Math.PI), mat(WHITE), x, 0.19, -0.22, 0, 0, Math.PI / 2).scale.x = 0.64;
+    // đài kiểm soát
+    add(g, cyl(0.065, 0.1, 0.72, 10), mat(WHITE), 0.62, 0.36, -0.12); add(g, cyl(0.075, 0.08, 0.06, 10), mat(RED), 0.62, 0.42, -0.12);
+    add(g, cyl(0.13, 0.08, 0.07, 10), mat(WHITE), 0.62, 0.74, -0.12); add(g, cyl(0.17, 0.13, 0.13, 10), mat('#54B6D6'), 0.62, 0.83, -0.12);
+    add(g, cyl(0.12, 0.19, 0.06, 10), mat(RED), 0.62, 0.92, -0.12); add(g, cyl(0.01, 0.01, 0.17, 4), mat(INK), 0.62, 1.02, -0.12); add(g, ball(0.025, 6), mat(RED), 0.62, 1.11, -0.12);
+    // máy bay, mũi hướng +x
+    const plane = new THREE.Group(); plane.position.set(0.24, 0.24, 0.43); plane.rotation.set(0, 0.32, 0.12); g.add(plane);
+    add(plane, new THREE.CapsuleGeometry(0.1, 0.56, 6, 14), mat(WHITE), 0, 0, 0, 0, 0, Math.PI / 2);
+    add(plane, ball(0.092, 12), mat(RED), 0.31, -0.005, 0); // mũi đỏ
+    add(plane, box(0.1, 0.05, 0.13), mat('#2C5F86'), 0.23, 0.065, 0);
+    for (let i = 0; i < 5; i++) add(plane, box(0.04, 0.04, 0.205), mat('#54B6D6'), 0.12 - i * 0.085, 0.025, 0);
+    add(plane, box(0.6, 0.022, 0.206), mat(RED), -0.04, -0.03, 0);
+    for (const s of [-1, 1]) {
+      // cánh xuôi về sau, dựng nằm ngang
+      const wing = add(plane, slab([[0.12, 0], [-0.1, 0], [-0.22, 0.46], [-0.12, 0.46]], 0.028), mat(GOLD), 0, -0.02, 0, s * Math.PI / 2); wing.position.y += s > 0 ? 0 : -0.028;
+      add(plane, slab([[0, 0], [-0.13, 0], [-0.19, 0.2], [-0.11, 0.2]], 0.022), mat(RED), -0.28, 0.05, 0, s * Math.PI / 2);
+      add(plane, cyl(0.042, 0.036, 0.15, 10), mat(STONE), 0.0, -0.075, s * 0.2, 0, 0, Math.PI / 2); add(plane, cyl(0.044, 0.044, 0.03, 10), mat(RED), 0.07, -0.075, s * 0.2, 0, 0, Math.PI / 2);
+    }
+    add(plane, slab([[0, 0], [-0.17, 0], [-0.24, 0.26], [-0.13, 0.26]], 0.026), mat(RED), -0.24, 0.06, -0.013);
+    // ống gió
+    add(g, cyl(0.01, 0.012, 0.34, 5), mat(WHITE), 0.86, 0.17, 0.14); add(g, cyl(0.045, 0.02, 0.17, 8), mat('#F08326'), 0.94, 0.32, 0.14, 0, 0, Math.PI / 2);
   },
 };
 export function createCorner(type) { const g = new THREE.Group(); CORNERS[type](g); return bake(g); }
