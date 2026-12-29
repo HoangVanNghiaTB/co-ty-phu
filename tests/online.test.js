@@ -88,7 +88,7 @@ test('online: hết giờ thì mất lượt, đứng yên', async (t) => {
   const b = await guest(port, { t: 'join', code: a.room.code }, { play: false });
   a.send({ t: 'option', toggle: 2 }); a.send({ t: 'option', toggle: 3 }); a.send({ t: 'start' });
   await until(() => a.state?.round >= 3, 'qua 2 vòng');
-  assert.deepEqual(a.state.players.map((p) => [p.position, p.cash]), [[0, 1500], [0, 1500]]);
+  assert.deepEqual(a.state.players.map((p) => [p.position, p.cash]), [[0, 2000], [0, 2000]]);
   assert.ok(b.all.some((m) => m.name === 'say' && /Hết giờ/.test(m.args[0])));
   assert.equal(hub.rooms.size, 1);
 });

@@ -1,7 +1,8 @@
-import { TILES, GROUPS, DESCRIPTIONS, LEVELS, SIDES, STATIONS, STATION_RENT, groupTiles } from '../data/board.js';
+import { TILES, GROUPS, DESCRIPTIONS, LEVELS, HOTEL, SIDES, STATIONS, STATION_RENT, groupTiles } from '../data/board.js';
 import { KEEPSAKES } from '../data/cards.js';
 import { SEATS, CHARACTERS, isCharacter, swapCharacter } from '../data/players.js';
 import { drawArt, C } from '../scene/art.js';
+import { DECKS, drawBack } from '../scene/decks.js';
 import { castRow, drawCast, drawSeat, seatFace, setPortrait } from './cast.js';
 import { paintFull, canShowFull } from '../fullscreen.js';
 
@@ -9,7 +10,6 @@ const $ = (id) => document.getElementById(id);
 const tr = (n) => `${n.toLocaleString('vi-VN')} tr`;
 const tint = (tile) => GROUPS[tile.group]?.color ?? '#5E564B';
 const TEAMS = ['Đội 1', 'Đội 2'];
-const DECKS = { chance: ['Cơ Hội', 'chance', C.gold], fortune: ['Khí Vận', 'envelope', C.red] };
 
 export const picture = (art, color = '', cls = '') => `<canvas class="${cls}" width="288" height="288" data-art="${art}" data-color="${color}"></canvas>`;
 function paint(root) {
@@ -18,15 +18,17 @@ function paint(root) {
 
 // ---- hộp thoại dùng chung ----
 let closeOpen = null;
+let flight = []; // lá bài đang bay ra giữa màn hình
 
 /**
  * Mở hộp thoại, trả về giá trị của nút được bấm.
  * Nút trong thân có `data-value` cũng đóng hộp thoại và trả về giá trị đó.
  */
-export function dialog({ title, who, extra = '', band, body, buttons, wide, dismiss, onOpen }) {
+export function dialog({ title, who, extra = '', band, body, buttons, wide, look, dismiss, onOpen }) {
   closeOpen?.();
+  flight.forEach((a) => a.cancel());
   const el = $('dialog');
-  el.className = wide ? 'wide' : '';
+  el.className = look ?? (wide ? 'wide' : '');
   el.style.setProperty('--band', band ?? C.red);
   el.innerHTML = `<header><h2 id="dialog-title">${title}</h2>${who ? `<span class="who">${who}</span>` : ''}${extra}<span class="clock" hidden></span><button class="full" hidden></button><button class="pause" aria-label="Tạm dừng" hidden></button></header>
     <div class="body">${body}</div>
@@ -212,29 +214,84 @@ export const showNote = (title, text, player, art) => dialog({ dismiss: true,
   title, who: player.name, band: player.color, body: `${picture(art, player.color, 'art')}<p class="center">${text}</p>`, buttons: [['ok', 'Tiếp tục', true]],
 });
 
-export function showCard(player, deck, text, auto) {
-  const [title, art, band] = DECKS[deck];
-  return dialog({ title, who: player.name, band, body: `${picture(art, player.color, 'art')}<p class="center">${text}</p>`, buttons: auto ? [] : [['ok', 'Tiếp tục', true]], dismiss: auto });
+/** Lá bài bay từ bộ bài trên bàn cờ (`from`) ra giữa màn hình rồi lật lên. */
+export function showCard(player, deck, text, from, auto) {
+  const { name, art, color } = DECKS[deck];
+  return dialog({
+    title: name, band: color, look: 'drawn', dismiss: auto, buttons: auto ? [] : [['ok', 'Tiếp tục', true]],
+    body: `${picture(art, player.color, 'art')}<p class="center">${text}</p><p class="by">${player.name} rút được</p>`,
+    onOpen: (el) => flip(el, deck, from),
+  });
+}
+
+function flip(el, deck, from) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const back = document.createElement('canvas');
+  back.className = 'back'; back.width = 540; back.height = 750;
+  back.style.width = `${el.offsetWidth}px`; back.style.height = `${el.offsetHeight}px`;
+  drawBack(back, deck);
+  $('overlay').append(back);
+  const dx = from.x - innerWidth / 2, dy = from.y - innerHeight / 2, small = from.width / el.offsetWidth;
+  // lúc đầu lá bài nằm nghiêng đúng như trên bàn cờ; `turn` là nửa vòng của mặt lưng
+  const frames = (turn) => [
+    [`translate(${dx}px, ${dy}px) scale(${small}) rotateX(${from.tilt}deg) rotateY(${180 + turn}deg)`, 0, 'ease-out'],
+    [`translate(${dx}px, ${dy - from.width}px) scale(${small * 1.2}) rotateX(${from.tilt * 0.6}deg) rotateY(${180 + turn}deg)`, 0.25, 'ease-in-out'],
+    [`translate(0, 0) scale(.86) rotateX(0deg) rotateY(${180 + turn}deg)`, 0.65, 'ease-in-out'],
+    [`translate(0, 0) scale(1) rotateX(0deg) rotateY(${turn}deg)`, 1],
+  ].map(([transform, offset, easing = 'linear']) => ({ transform: transform.replace(' rotateX', ' perspective(90rem) rotateX'), offset, easing }));
+  const time = { duration: 1150, fill: 'backwards' };
+  flight = [el.animate(frames(0), time), back.animate(frames(180), time), $('overlay').animate([{ backgroundColor: 'transparent' }, {}], { duration: 700 })];
+  flight[1].finished.catch(() => {}).then(() => back.remove());
 }
 
 // ---- các lựa chọn của người chơi ----
 const answerLevel = (value) => (value === 'no' ? null : +value);
+const TICK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l5 5L20 6"/></svg>';
 
-export async function chooseBuy(game, p, { tile, options }) {
-  const t = TILES[tile];
-  const name = (l) => (!t.group ? 'Mua ga' : l ? `Mua + ${LEVELS[l].toLowerCase()}` : 'Chỉ mua đất');
+/** Bảng mua đất, xây nhà: chạm vào từng cấp để xem tiền thuê và giá, rồi bấm một nút để mua. */
+async function deal(game, p, { tile, options, levels, who, verb, refuse, cost, photo }) {
+  const t = TILES[tile], deed = game.deeds[tile], owner = deed.owner ?? p, built = deed.owner ? deed.houses : -1;
+  const stamp = (l) => {
+    if (l <= built) return 'Đã có';
+    if (options.includes(l)) return '';
+    if (game.unlocked(p, tile, l)) return 'Chưa đủ tiền';
+    if (l < HOTEL) return 'Vòng đầu chưa xây được';
+    return built < HOTEL - 1 ? 'Cần nhà phố trước' : 'Qua Bắt Đầu rồi quay lại nhé';
+  };
+  const cards = levels.map((l) => `<button data-level="${l}" ${options.includes(l) ? '' : 'disabled'} class="${l <= built ? 'own' : ''}">
+      <img src="${photo(t.group ? l : 'train', owner.color)}" alt=""><b>${t.group ? LEVELS[l] : t.name}<i>${TICK}</i></b>${stamp(l) ? `<em>${stamp(l)}</em>` : ''}</button>`).join('');
   return answerLevel(await dialog({
-    title: t.name, who: `${p.name} có ${tr(p.cash)}`, band: tint(t), body: deedBody(tile, game), wide: true,
-    buttons: [...options.map((l) => [l, `${name(l)}<br>${tr(game.valueOf(tile, l))}`, l === options.at(-1)]), ['no', 'Không mua']],
+    title: t.name, who, band: tint(t), look: 'deal', extra: `<button class="close" data-value="no" aria-label="${refuse}"></button>`,
+    body: `<div class="levels">${cards}</div><p class="fee"></p>`,
+    buttons: [[options[0], '', true]],
+    onOpen(el) {
+      const buy = el.querySelector('footer button');
+      buy.insertAdjacentHTML('afterend', '<p class="again"></p>');
+      const choose = (level) => {
+        for (const b of el.querySelectorAll('[data-level]')) b.setAttribute('aria-pressed', +b.dataset.level <= level);
+        const rent = game.rentOf(tile, level, owner);
+        el.querySelector('.fee').innerHTML = deed.dark ? 'Đang mất điện, chưa thu được tiền thuê' : `Tiền thuê: <b>${tr(rent)}</b>`;
+        el.querySelector('.again').innerHTML = !t.group || level === HOTEL ? `${t.group ? 'Khách sạn' : 'Nhà ga'} không bị ai mua lại` : `Người khác mua lại với giá: <b>${tr(game.takeoverPrice(tile, level))}</b>`;
+        buy.dataset.value = level;
+        buy.textContent = `${verb} ${tr(cost(level))}`;
+      };
+      el.querySelector('.levels').onclick = (e) => { const b = e.target.closest('[data-level]'); if (b && !b.disabled) choose(+b.dataset.level); };
+      choose(options[0]);
+    },
   }));
 }
 
-export async function chooseBuild(game, p, { tile, options }) {
-  const t = TILES[tile], { owner } = game.deeds[tile];
-  return answerLevel(await dialog({
-    title: owner === p ? `Xây thêm ở ${t.name}?` : `Xây giúp ${owner.name} ở ${t.name}?`, who: `${p.name} có ${tr(p.cash)}`, band: tint(t), body: deedBody(tile, game), wide: true,
-    buttons: [...options.map((l) => [l, `${LEVELS[l]}<br>${tr(game.buildCost(tile, l))}`, l === options.at(-1)]), ['no', 'Để sau']],
-  }));
+export const chooseBuy = (game, p, { tile, options }, photo) => deal(game, p, {
+  tile, options, photo, levels: TILES[tile].group ? [0, 1, 2, 3] : [0],
+  who: `${p.name} có ${tr(p.cash)}`, verb: 'Mua', refuse: 'Không mua', cost: (l) => game.valueOf(tile, l),
+});
+
+export function chooseBuild(game, p, { tile, options }, photo) {
+  const { owner } = game.deeds[tile];
+  return deal(game, p, {
+    tile, options, photo, levels: [1, 2, 3, 4],
+    who: owner === p ? `${p.name} có ${tr(p.cash)}` : `Xây giúp ${owner.name}`, verb: 'Xây', refuse: 'Để sau', cost: (l) => game.buildCost(tile, l),
+  });
 }
 
 export const chooseRent = (game, p, { tile, amount, options }) => dialog({
@@ -246,13 +303,21 @@ export const chooseRent = (game, p, { tile, amount, options }) => dialog({
   ],
 });
 
-export const chooseTakeover = (game, p, { tile, costs, options }) => dialog({
-  title: `Mua lại ${TILES[tile].name}?`, who: `${p.name} có ${tr(p.cash)}`, band: tint(TILES[tile]), wide: true, body: deedBody(tile, game),
-  buttons: [
-    ...options.map((c) => [c, `${c === 'discount' ? 'Dùng Phiếu Giảm Giá' : 'Mua lại'}<br>${tr(costs[c])}`]),
-    ['no', 'Không mua', true],
-  ],
-});
+export function chooseTakeover(game, p, { tile, costs, options }, photo) {
+  const t = TILES[tile], { owner, houses } = game.deeds[tile];
+  const full = options.includes('yes'), left = (c) => `<b>${tr(p.cash - costs[c])}</b>`;
+  return dialog({
+    title: t.name, who: `Đất của ${owner.name}`, band: tint(t), look: 'deal sale',
+    extra: '<button class="close" data-value="no" aria-label="Không mua"></button>',
+    body: `<img class="view" src="${photo(houses, owner.color, true)}" alt="${LEVELS[houses]}"><p class="fee">Mua lại thành phố với giá: <b>${tr(costs.yes)}</b></p>`,
+    buttons: [
+      ['no', 'Không mua'],
+      ...(options.includes('discount') ? [['discount', `Dùng phiếu ${tr(costs.discount)}`, !full]] : []),
+      ...(full ? [['yes', 'Mua lại', true]] : []),
+    ],
+    onOpen: (el) => el.querySelector('footer').insertAdjacentHTML('beforeend', `<p class="again">Tiền còn lại: ${[...(full ? [left('yes')] : []), ...(options.includes('discount') ? [`${left('discount')}${full ? ' nếu dùng phiếu' : ''}`] : [])].join(' hoặc ')}</p>`),
+  });
+}
 
 export const chooseHospital = (game, p, { fee, options, left }) => dialog({
   title: 'Bệnh Viện', who: `${p.name} có ${tr(p.cash)}`, band: C.green,
@@ -276,22 +341,17 @@ function goals(game, p) {
   ].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
 }
 
-/** Danh sách đất của mình. `need` là số tiền phải trả, khi đang thiếu và cần bán bớt. */
-export async function showLands(game, p, need) {
+/** Danh sách đất của mình, và còn thiếu gì để thắng. */
+export function showLands(game, p) {
   const tiles = game.tilesOf(p);
   const lands = tiles.map((i) => `<div class="land" style="--c:${tint(TILES[i])}"><div class="top"><b>${TILES[i].name}</b><small>Thuê ${game.rentOf(i)}</small></div>
-      <small>${TILES[i].group ? LEVELS[game.deeds[i].houses] : 'Nhà ga'}${game.festivalAt(i) > 1 ? ` · Lễ hội ×${game.festivalAt(i)}` : ''}</small>
-      ${need ? `<div class="acts"><button data-value="${i}">Bán +${game.sellValue(i)}</button></div>` : ''}</div>`).join('');
+      <small>${TILES[i].group ? LEVELS[game.deeds[i].houses] : 'Nhà ga'}${game.festivalAt(i) > 1 ? ` · Lễ hội ×${game.festivalAt(i)}` : ''}</small></div>`).join('');
   const cards = Object.entries(p.cards).flatMap(([c, n]) => (n ? [`${KEEPSAKES[c]}${n > 1 ? ` ×${n}` : ''}`] : [])).join(', ');
-  const top = need
-    ? `<p class="center">Cần ${tr(need)}, còn thiếu ${tr(need - p.cash)}. Chọn ô để bán lại cho ngân hàng.</p>`
-    : `<div class="rows"><h3>Thắng ngay khi có</h3>${goals(game, p)}${cards ? `<div><span>Thẻ đang giữ</span><b>${cards}</b></div>` : ''}</div>`;
-  const value = await dialog({
-    title: need ? 'Gom thêm tiền' : 'Đất của mình', who: `${p.name} có ${tr(p.cash)}`, band: p.color, wide: true,
-    body: `${top}<br><div class="lands">${lands}</div>${tiles.length ? '' : '<p class="center">Bạn chưa có đất nào. Tung xúc xắc đi mua thôi!</p>'}`,
-    buttons: need ? [['auto', 'Tự động chọn giúp', true]] : [['close', 'Xong', true]],
+  return dialog({
+    title: 'Đất của mình', who: `${p.name} có ${tr(p.cash)}`, band: p.color, wide: true,
+    body: `<div class="rows"><h3>Thắng ngay khi có</h3>${goals(game, p)}${cards ? `<div><span>Thẻ đang giữ</span><b>${cards}</b></div>` : ''}</div><br><div class="lands">${lands}</div>${tiles.length ? '' : '<p class="center">Bạn chưa có đất nào. Tung xúc xắc đi mua thôi!</p>'}`,
+    buttons: [['close', 'Xong', true]],
   });
-  return /^\d+$/.test(value) ? { type: 'sell', tile: +value } : null;
 }
 
 export async function confirmPick(game, tile, title, yes) {
@@ -327,7 +387,7 @@ export function createHud(seats) {
       }
       $('round').hidden = false;
       $('round').textContent = game.maxRounds ? `Vòng ${game.round}/${game.maxRounds}` : `Vòng ${game.round}`;
-      if (game.season) $('round').textContent += ' · Mùa du lịch: thuê ×2';
+      if (game.season) $('round').textContent += '\nThuê ×2';
     },
     /** Đánh dấu người đang mất mạng. */
     setOffline(tokens) { views.forEach((v, i) => v.classList.toggle('offline', tokens.includes(i))); },

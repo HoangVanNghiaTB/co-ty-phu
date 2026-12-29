@@ -384,7 +384,7 @@ export function createTrain() {
 }
 
 /** Cây tán tròn nhiều lớp. */
-function roundTree(g, x, z, s = 1, color = LEAF, light = '#7CC95B') {
+export function roundTree(g, x, z, s = 1, color = LEAF, light = '#7CC95B') {
   add(g, cyl(0.025 * s, 0.045 * s, 0.26 * s, 6), mat(WOOD), x, 0.13 * s, z);
   add(g, new THREE.IcosahedronGeometry(0.17 * s, 1), mat(color), x, 0.34 * s, z);
   add(g, new THREE.IcosahedronGeometry(0.12 * s, 1), mat(light), x + 0.03 * s, 0.48 * s, z + 0.02 * s);

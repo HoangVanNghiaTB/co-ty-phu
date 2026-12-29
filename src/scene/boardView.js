@@ -50,8 +50,8 @@ function drawText(ctx, text, cx, cy, width, maxSize, maxLines, outline) {
   }
 }
 
-/** state: { color, inkText, rent, blackout } khi ô đã có chủ. */
-function paintTile(ctx, tile, state) {
+/** state: { color, inkText, rent, blackout } khi ô đã có chủ. `offer`: tiền nhận được nếu bán, hiện thay cho tiền thuê. */
+function paintTile(ctx, tile, state, offer) {
   ctx.fillStyle = C.paper;
   ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = tile.group ? GROUPS[tile.group].color : BANDS[tile.type];
@@ -80,14 +80,14 @@ function paintTile(ctx, tile, state) {
   }
   ctx.fillStyle = station ? '#FFFFFF' : C.ink;
   drawText(ctx, tile.name, W / 2, (GROUND + STRIP) / 2 + (station ? -4 : 5), W - 16, station ? 74 : 88, 2);
-  const money = state ? state.rent : tile.price ?? tile.amount ?? (tile.percent && `${tile.percent}%`);
+  const money = offer ? `+${offer}` : state ? state.rent : tile.price ?? tile.amount ?? (tile.percent && `${tile.percent}%`);
   if (state) {
-    ctx.fillStyle = state.blackout ? '#8C8272' : state.color;
+    ctx.fillStyle = offer ? '#FFF27A' : state.blackout ? '#8C8272' : state.color;
     ctx.fillRect(0, STRIP, W, H - STRIP);
   }
   if (money != null) {
-    ctx.fillStyle = state ? (state.inkText && !state.blackout ? C.ink : '#FFFFFF') : '#D93A2B';
-    drawText(ctx, state?.blackout ? 'Mất điện' : `${money}`, W / 2, (STRIP + H) / 2 + 2, W - 24, 122, 1);
+    ctx.fillStyle = offer ? '#1F7A33' : state ? (state.inkText && !state.blackout ? C.ink : '#FFFFFF') : '#D93A2B';
+    drawText(ctx, state?.blackout && !offer ? 'Mất điện' : `${money}`, W / 2, (STRIP + H) / 2 + 2, W - 24, 122, 1);
   }
   // gờ nổi: sáng ở cạnh trên trái, tối ở cạnh dưới phải
   ctx.lineWidth = 7;
@@ -223,7 +223,7 @@ export function createBoard() {
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let festive = null; // { index, badge, height, rain }
   const paints = [], corners = [], trains = [];
-  let lit = [];
+  let lit = [], offers = {};
   const tiles = TILES.map((tile, i) => {
     const t = tileLayout(i);
     let material;
@@ -244,7 +244,8 @@ export function createBoard() {
     } else {
       const [el, ctx] = canvas(W, H);
       const map = toTexture(el);
-      paints[i] = (state) => { paintTile(ctx, tile, state); map.needsUpdate = true; };
+      let last = null;
+      paints[i] = (state = last) => { last = state; paintTile(ctx, tile, state, offers[i]); map.needsUpdate = true; };
       paints[i](null);
       if (tile.type === 'station') {
         const at = onTile(i, 0.06, -0.42);
@@ -293,22 +294,30 @@ export function createBoard() {
           model?.traverse((m) => { if (m.material === SHARED || m.material === LIT) m.material = on ? LIT : SHARED; });
       });
     },
+    /** Ghi tiền bán được lên các ô: { ô: số tiền }; {} là trở lại như thường. */
+    setOffers(next) {
+      const changed = new Set([...Object.keys(offers), ...Object.keys(next)]);
+      offers = next;
+      for (const i of changed) paints[i]();
+    },
     /** `level` là độ sáng của đèn (1 là bình thường): ô đang chọn được bù lại cho vừa đủ sáng. */
     setLight(level) {
       LIT.color.setScalar(1 / level);
       for (const i of lit) tiles[i].material.color.setScalar(1 / level);
       corners.forEach((c, i) => c.text.material.color.setScalar(lit.includes(i) ? 1 : level));
     },
-    /** Cập nhật chủ đất và công trình. Trả về công trình mới (nếu có) để tạo hiệu ứng mọc lên. */
+    /** Cập nhật chủ đất và công trình. Trả về công trình mới để tạo hiệu ứng mọc lên, và công trình vừa mất (bán, bị gió thổi) để cho sụp. */
     setTile(index, state) {
       const old = buildings[index];
       const key = state && `${state.color}${state.houses}${state.rent}${state.blackout}${state.festival}`;
-      if ((old?.key ?? null) === key) return null;
+      if ((old?.key ?? null) === key) return {};
       paints[index](state);
       if (old) group.remove(old.mesh);
+      const fallen = old && (!state || state.houses < old.houses) ? old : null;
+      fallen?.mesh.children.slice(1).forEach((m) => fallen.mesh.remove(m)); // cờ hoa, biển lễ hội thì cất luôn
       buildings[index] = null;
       if (festive?.index === index) { festive.rain.mesh.dispose(); festive = null; }
-      if (!state) return null;
+      if (!state) return { fallen };
       const mesh = createBuilding(state.houses, state.color);
       const at = trains[index] ? onTile(index, -0.36, -0.68) : onTile(index, 0, -0.53); // ở ga thì cờ cắm sau tàu
       mesh.position.set(at.x, TILE_H, at.z); mesh.rotation.y = tileLayout(index).angle;
@@ -327,8 +336,8 @@ export function createBoard() {
         festive = { index, badge, height, rain };
       }
       group.add(mesh);
-      buildings[index] = { mesh, key, look: `${state.color}${state.houses}` };
-      return old?.look === buildings[index].look ? null : mesh;
+      buildings[index] = { mesh, key, look: `${state.color}${state.houses}`, houses: state.houses, color: state.color };
+      return { fallen, built: old?.look === buildings[index].look ? null : mesh };
     },
   };
 }

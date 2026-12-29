@@ -78,6 +78,7 @@ export function createSynth(ctx, out) {
     card: (t) => { wind(t, 500, 900, 0.4, 0.28); pluck(t + 0.16, 'E5', 0.18, 0.5); },
     festival: (t) => { [0, 0.18, 0.27, 0.45].forEach((d) => drum(t + d)); run(t + 0.5, ['G4', 'A4', 'D5', 'E5', 'G5'], 0.1, 0.24, 0.8); },
     windy: (t) => wind(t, 650, 260, 0.8, 1.1),
+    collapse: (t) => { wind(t, 420, 130, 0.9, 0.75); [0, 0.09, 0.17, 0.28, 0.42].forEach((d, i) => knock(t + d, 250 - i * 32, 0.42 - i * 0.05)); },
     dim: (t) => run(t, ['D5', 'A4', 'E4'], 0.13, 0.2, 0.5),
     swap: (t) => run(t, ['G4', 'D5', 'A4', 'E5'], 0.11, 0.22, 0.5),
     sick: (t) => run(t, ['E4', 'G4', 'E4'], 0.2, 0.22, 0.6),

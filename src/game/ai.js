@@ -1,7 +1,8 @@
 // Máy chơi: vài quy tắc đơn giản, dễ đoán, vừa sức trẻ em.
 import { TILES, HOTEL, groupTiles } from '../data/board.js';
+import { RULES } from './game.js';
 
-const RESERVE = 150;
+const RESERVE = 200;
 const best = (list, score) => list.reduce((a, b) => (score(b) > score(a) ? b : a));
 
 const rivalWins = (game, p, i) => game.alive.some((o) => o.team !== p.team && game.winReason(o, i));
@@ -24,7 +25,7 @@ const PICKS = {
   swapGive: (game, p, options) => best(options, (i) => -game.valueOf(i) * appeal(game, p, i)),
   swapTake: (game, p, options) => best(options, (i) => game.valueOf(i) * appeal(game, p, i)),
   airport(game, p, options) {
-    const cash = p.cash - 100;
+    const cash = p.cash - RULES.flightFee;
     const targets = options.filter((i) => {
       const d = game.deeds[i];
       if (d?.owner === p) return game.buildLevels(p, i).some((l) => cash - game.buildCost(i, l) >= RESERVE);
@@ -44,8 +45,8 @@ const DECISIONS = {
   },
   build: (game, p, { tile, options }) => options.filter((l) => p.cash - game.buildCost(tile, l) >= RESERVE).at(-1) ?? null,
   rent(game, p, { amount, options }) {
-    if (amount < 60) return null;
-    return options.includes('angel') && (amount >= 150 || amount > p.cash) ? 'angel' : options.includes('discount') ? 'discount' : null;
+    if (amount < 80) return null;
+    return options.includes('angel') && (amount >= 200 || amount > p.cash) ? 'angel' : options.includes('discount') ? 'discount' : null;
   },
   takeover(game, p, { tile, costs, options }) {
     const choice = options.includes('discount') ? 'discount' : 'yes';
@@ -57,7 +58,7 @@ const DECISIONS = {
     if (options.includes('insurance')) return 'insurance';
     // còn đất trống để mua thì ra sớm, không thì nằm nghỉ cho an toàn
     const free = game.deeds.filter((d) => d && !d.owner).length;
-    return options.includes('pay') && free > 5 && p.cash > 300 ? 'pay' : 'roll';
+    return options.includes('pay') && free > 5 && p.cash > 400 ? 'pay' : 'roll';
   },
   pick: (game, p, { reason, options }) => PICKS[reason](game, p, options),
   raise: () => null, // để luật chơi tự chọn ô bán hợp lý nhất

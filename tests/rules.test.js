@@ -12,10 +12,10 @@ const dice = (...values) => () => (values.shift() - 1) / 6 + 0.01;
 test('mua đất kèm nhà, trả tiền thuê, các hệ số nhân chồng nhau', async () => {
   const { game, players: [a, b] } = table({ answers: { buy: () => 1, takeover: () => 'no' } });
   a.position = HUE; await game.land(a);
-  assert.deepEqual([game.deeds[HUE].owner, game.deeds[HUE].houses, a.cash], [a, 1, 1500 - 220 - 150]);
+  assert.deepEqual([game.deeds[HUE].owner, game.deeds[HUE].houses, a.cash], [a, 1, 2000 - 290 - 200]);
   const rent = TILES[HUE].rent[1];
   b.position = HUE; await game.land(b);
-  assert.deepEqual([a.cash, b.cash], [1130 + rent, 1500 - rent]);
+  assert.deepEqual([a.cash, b.cash], [1510 + rent, 2000 - rent]);
   give(game, a, HOIAN, DANANG);
   assert.equal(game.rentOf(HUE), rent * 2);
   game.festival = { tile: HUE, level: 3 };
@@ -28,21 +28,39 @@ test('mua đất kèm nhà, trả tiền thuê, các hệ số nhân chồng nha
   assert.equal(game.rentOf(HUE), rent * 6);
 });
 
-test('khách sạn: cần nhà phố và từ vòng 2', () => {
-  const { game, players: [a] } = table();
-  give(game, a, HUE);
-  assert.deepEqual(game.buildLevels(a, HUE), [1, 2, 3]);
-  game.deeds[HUE].houses = 3;
-  assert.deepEqual(game.buildLevels(a, HUE), []);
-  a.lap = 2;
-  assert.deepEqual(game.buildLevels(a, HUE), [4]);
-  a.cash = 100;
-  assert.deepEqual(game.buildLevels(a, HUE), []);
+test('vòng đầu đến nhà ngói, từ vòng 2 mua thẳng nhà phố, khách sạn phải đi thêm một vòng', async () => {
+  const { game, log, players: [a, b] } = table({ answers: { buy: (p, d) => d.options.at(-1), build: (p, d) => d.options.at(-1) } });
+  a.cash = b.cash = 9000; a.position = HUE; b.position = HOIAN;
+  const visit = async () => { await game.land(a); return game.deeds[HUE].houses; };
+  assert.deepEqual([await visit(), await visit()], [2, 2]); // vẫn trong vòng đầu
+  assert.match(log.at(-1), /nhà phố/);
+  await game.passStart(a);
+  a.position = DANANG; await game.land(a); // vòng 2: mua đất kèm nhà phố luôn
+  await game.land(b); // người khác vẫn còn ở vòng đầu của mình
+  assert.deepEqual([game.deeds[DANANG].houses, game.deeds[HOIAN].houses], [3, 2]);
+  a.position = HUE;
+  assert.deepEqual([await visit(), await visit()], [3, 3]);
+  assert.match(log.at(-1), /khách sạn/);
+  await game.passStart(a);
+  assert.deepEqual([await visit(), game.buildLevels(a, HUE)], [4, []]);
+  game.deeds[HUE].houses = 0; a.cash = 400;
+  assert.deepEqual(game.buildLevels(a, HUE), [1, 2]);
+});
+
+test('thành phố vừa mua lại hoặc đổi được thì phải đi thêm một vòng mới lên khách sạn', async () => {
+  const { game, players: [a, b] } = table({ answers: { takeover: () => 'yes', pick: (p, d) => d.options[0] } });
+  give(game, a, HUE); give(game, b, HOIAN);
+  await game.passStart(a); await game.passStart(b);
+  await game.swap(a);
+  assert.deepEqual([HUE, HOIAN].map((i) => game.deeds[i].ready), [false, false]);
+  await game.passStart(a);
+  b.position = HOIAN; await game.land(b);
+  assert.deepEqual([game.deeds[HOIAN].owner, game.deeds[HOIAN].ready], [b, false]);
 });
 
 test('tiền thuê nhà ga theo số ga', () => {
   const { game, players: [a] } = table();
-  STATIONS.forEach((s, k) => { give(game, a, s); assert.equal(game.rentOf(STATIONS[0]), [25, 50, 100, 200][k]); });
+  STATIONS.forEach((s, k) => { give(game, a, s); assert.equal(game.rentOf(STATIONS[0]), [50, 100, 200, 400][k]); });
 });
 
 test('mua lại giá gấp đôi, không áp dụng cho khách sạn và nhà ga', async () => {
@@ -52,7 +70,7 @@ test('mua lại giá gấp đôi, không áp dụng cho khách sạn và nhà ga
   const rent = game.rentOf(HUE);
   b.position = HUE; await game.land(b);
   assert.deepEqual([game.deeds[HUE].owner, game.deeds[HUE].houses], [b, 1]);
-  assert.deepEqual([a.cash, b.cash], [1500 + rent + 740, 1500 - rent - 740]);
+  assert.deepEqual([a.cash, b.cash], [2000 + rent + 980, 2000 - rent - 980]);
   game.deeds[HUE].houses = 4; a.cash = 9000;
   a.position = HUE; await game.land(a);
   give(game, b, STATIONS[0]); a.position = STATIONS[0]; await game.land(a);
@@ -65,12 +83,12 @@ test('Thẻ Ông Bụt miễn tiền thuê, Phiếu Giảm Giá giảm nửa', a
   give(game, a, HUE); game.deeds[HUE].houses = 4;
   b.cards.angel = b.cards.discount = 1; b.position = HUE;
   await game.land(b);
-  assert.deepEqual([b.cash, b.cards.angel], [1500, 0]);
+  assert.deepEqual([b.cash, b.cards.angel], [2000, 0]);
   use = 'discount'; await game.land(b);
-  assert.deepEqual([b.cash, b.cards.discount], [1500 - TILES[HUE].rent[4] / 2, 0]);
+  assert.deepEqual([b.cash, b.cards.discount], [2000 - Math.ceil(TILES[HUE].rent[4] / 2), 0]);
   game.deeds[HUE].houses = 0; b.cards.discount = 1; b.cash = 1000; use = null;
   await game.land(b);
-  assert.deepEqual([game.deeds[HUE].owner, b.cash], [b, 1000 - TILES[HUE].rent[0] - 220]);
+  assert.deepEqual([game.deeds[HUE].owner, b.cash], [b, 1000 - TILES[HUE].rent[0] - 290]);
 });
 
 test('bệnh viện: tối đa 3 lượt, trả phí, bảo hiểm hoặc số đôi', async () => {
@@ -81,18 +99,18 @@ test('bệnh viện: tối đa 3 lượt, trả phí, bảo hiểm hoặc số �
   assert.deepEqual([a.position, a.sick], [8, 3]);
   game.random = dice(1, 2, 1, 2, 1, 2);
   await game.takeTurn(a); await game.takeTurn(a);
-  assert.deepEqual([a.position, a.sick, a.cash], [8, 1, 1500]);
+  assert.deepEqual([a.position, a.sick, a.cash], [8, 1, 2000]);
   await game.takeTurn(a); // lượt thứ 3: trả phí và đi 3 ô vào ô thuế
-  assert.deepEqual([a.position, a.sick, a.cash], [11, 0, 1450 - 145]);
+  assert.deepEqual([a.position, a.sick, a.cash], [11, 0, 1930 - 193]);
   await game.visitHospital(a);
   game.random = dice(2, 2); await game.takeTurn(a); // số đôi: đi 4 ô, không được thêm lượt
-  assert.deepEqual([a.position, a.sick, a.cash], [12, 0, 1305]);
+  assert.deepEqual([a.position, a.sick, a.cash], [12, 0, 1737]);
   await game.visitHospital(a); choice = 'pay';
   game.random = dice(1, 3); await game.takeTurn(a);
-  assert.deepEqual([a.position, a.sick, a.cash], [12, 0, 1255]);
+  assert.deepEqual([a.position, a.sick, a.cash], [12, 0, 1667]);
   await game.visitHospital(a); choice = 'insurance'; a.cards.insurance = 1;
   game.random = dice(1, 3); await game.takeTurn(a);
-  assert.deepEqual([a.position, a.cards.insurance, a.cash], [12, 0, 1255]);
+  assert.deepEqual([a.position, a.cards.insurance, a.cash], [12, 0, 1667]);
 });
 
 test('vào viện: đã đi qua thì lùi lại, chưa qua thì tiến lên, không nhận tiền', async () => {
@@ -104,17 +122,17 @@ test('vào viện: đã đi qua thì lùi lại, chưa qua thì tiến lên, kh�
     [31, Array.from({ length: 23 }, (_, k) => 30 - k)],
   ]) {
     a.position = from; await game.visitHospital(a);
-    assert.deepEqual([path, a.position, a.cash, a.lap, a.sick], [expected, 8, 1500, 1, 3]);
+    assert.deepEqual([path, a.position, a.cash, a.sick], [expected, 8, 2000, 3]);
   }
 });
 
-test('mọi thẻ đưa đi tiến lên qua ô bắt đầu đều được 200 tr', async () => {
+test('mọi thẻ đưa đi tiến lên qua ô bắt đầu đều được 300 tr', async () => {
   for (const effect of [{ goto: 'Hạ Long' }, { goto: 'Bắt Đầu Hành Trình' }, { goto: 'Công Viên Thành Phố' }, { goto: 'Sân Bay' }, { nextStation: true }]) {
     const { game, players: [a] } = table({ answers: { buy: () => null, pick: () => null } });
     a.position = 30; game.decks.chance = [{ text: '', effect }];
     await game.drawCard(a, 'chance');
-    const gift = effect.goto === 'Công Viên Thành Phố' ? 20 : 0;
-    assert.deepEqual([a.cash, a.lap], [1700 + gift, 2], JSON.stringify(effect));
+    const gift = effect.goto === 'Công Viên Thành Phố' ? 30 : 0;
+    assert.deepEqual(a.cash, 2300 + gift, JSON.stringify(effect));
   }
 });
 
@@ -123,21 +141,21 @@ test('sân bay: hết lượt, lượt sau bay hoặc tung như thường', asyn
   const { game, players: [a] } = table({ answers: { pick: () => to, buy: () => null } });
   a.position = 20; game.random = dice(2, 2);
   await game.takeTurn(a);
-  assert.deepEqual([a.position, a.flying, a.cash], [24, true, 1500]);
+  assert.deepEqual([a.position, a.flying, a.cash], [24, true, 2000]);
   await game.takeTurn(a);
-  assert.deepEqual([a.position, a.flying, a.cash], [0, false, 1600]);
+  assert.deepEqual([a.position, a.flying, a.cash], [0, false, 2150]);
   const seen = [];
   game.ui.fly = async (p, path) => { seen.push(path); };
   a.position = 24; a.flying = true; to = 16; // bay tới công viên: tiến lên, qua ô bắt đầu
   await game.takeTurn(a);
   assert.deepEqual(seen[0], Array.from({ length: 24 }, (_, k) => (25 + k) % 32));
-  assert.deepEqual([a.position, a.cash], [16, 1600 - 100 + 200 + 20]);
+  assert.deepEqual([a.position, a.cash], [16, 2150 - 150 + 300 + 30]);
   // giao diện báo từng ô: tiền vào ngay lúc qua ô bắt đầu, và chỉ một lần
   const cash = [];
   game.ui.fly = async (p, path, reach) => { seen.push(path); for (const i of path) { reach(i); if (i === 31 || i === 0) cash.push(p.cash); } };
   a.position = 24; a.flying = true; a.cash = 1600;
   await game.takeTurn(a);
-  assert.deepEqual([...cash, a.cash], [1500, 1700, 1720]);
+  assert.deepEqual([...cash, a.cash], [1450, 1750, 1780]);
   seen.length = 1;
   a.cash = 1600; a.sick = 0;
   a.position = 24; a.flying = true; to = null; game.random = dice(1, 2);
@@ -156,13 +174,13 @@ test('công viên: mở lễ hội, mở lại chỗ cũ thì hệ số tăng t�
   assert.deepEqual(game.festival, { tile: HOIAN, level: 2 });
 });
 
-test('qua ô bắt đầu chỉ nhận 200 tr, về đúng thành phố của mình mới được nâng cấp', async () => {
+test('qua ô bắt đầu chỉ nhận 300 tr, về đúng thành phố của mình mới được nâng cấp', async () => {
   const { game, players: [a] } = table({ answers: { build: (p, d) => d.options[0] } });
   give(game, a, HUE); game.deeds[HUE].houses = 3;
   a.position = 31; await game.advance(a, 9);
-  assert.deepEqual([a.position, a.cash, a.lap, game.deeds[HUE].houses], [8, 1700, 2, 3]);
+  assert.deepEqual([a.position, a.cash, game.deeds[HUE].houses], [8, 2300, 3]);
   a.sick = 0; await game.advance(a, HUE - 8);
-  assert.deepEqual([a.cash, game.deeds[HUE].houses], [1550, 4]);
+  assert.deepEqual([a.cash, game.deeds[HUE].houses], [2100, 4]);
 });
 
 test('viền ô đích sáng lên trước khi đi và tắt khi tới nơi', async () => {
@@ -178,7 +196,7 @@ test('thuế 10% tổng tài sản', async () => {
   const { game, players: [a] } = table();
   give(game, a, HUE); game.deeds[HUE].houses = 2;
   a.position = at('Đóng Thuế'); await game.land(a);
-  assert.equal(a.cash, 1500 - (1500 + 220 + 300) / 10);
+  assert.equal(a.cash, 2000 - (2000 + 290 + 400) / 10);
 });
 
 test('tung đôi được đi thêm, 3 lần đôi thì vào bệnh viện', async () => {
@@ -193,13 +211,13 @@ test('tung đôi được đi thêm, 3 lần đôi thì vào bệnh viện', asy
   assert.deepEqual([two.players[0].position, two.players[0].sick], [8, 3]);
 });
 
-test('thiếu tiền thì bán đất nửa giá, không đủ thì nghỉ chơi và đất về ngân hàng', async () => {
+test('thiếu tiền thì bán đất đúng giá gốc, không đủ thì nghỉ chơi và đất về ngân hàng', async () => {
   const { game, players: [a, b] } = table();
   give(game, a, HUE, HOIAN); game.deeds[HUE].houses = 1; a.cash = 10;
   assert.equal(await game.pay(a, 100, b), true); // bán Hội An là đủ
-  assert.deepEqual([a.cash, b.cash, game.deeds[HOIAN].owner, game.deeds[HUE].owner], [20, 1600, null, a]);
-  assert.equal(await game.pay(a, 500, b), false);
-  assert.deepEqual([a.out, a.cash, b.cash, game.deeds[HUE].owner, game.over], [true, 0, 1600 + 20 + 185, null, true]);
+  assert.deepEqual([a.cash, b.cash, game.deeds[HOIAN].owner, game.deeds[HUE].owner], [210, 2100, null, a]);
+  assert.equal(await game.pay(a, 800, b), false);
+  assert.deepEqual([a.out, a.cash, b.cash, game.deeds[HUE].owner, game.over], [true, 0, 2100 + 210 + 490, null, true]);
 });
 
 test('ba cách thắng ngay', async () => {
@@ -221,7 +239,7 @@ test('ba cách thắng ngay', async () => {
 test('2 đấu 2: không trả tiền thuê cho đồng đội, xây giúp được, thắng cả đội', async () => {
   const { game, players: [a, b, c, d] } = table({ n: 4, teams: true, answers: { build: () => 2 } });
   give(game, c, HUE); a.position = HUE; await game.land(a);
-  assert.deepEqual([a.cash, c.cash, game.deeds[HUE].owner, game.deeds[HUE].houses], [1200, 1500, c, 2]);
+  assert.deepEqual([a.cash, c.cash, game.deeds[HUE].owner, game.deeds[HUE].houses], [1600, 2000, c, 2]);
   await game.goBroke(b, null);
   assert.equal(game.over, false);
   await game.goBroke(d, null);
@@ -249,7 +267,7 @@ test('mọi thẻ đều chạy được và ô đích có thật', async () => 
       a.position = 6; game.decks[deck] = [card];
       await game.drawCard(a, deck);
       assert.ok(a.cash >= 0 && b.cash >= 0);
-      if (card.effect.cash) assert.equal(a.cash, 1500 + card.effect.cash);
-      if (card.effect.each) assert.deepEqual([a.cash, b.cash], [1500 + card.effect.each, 1500 - card.effect.each]);
+      if (card.effect.cash) assert.equal(a.cash, 2000 + card.effect.cash);
+      if (card.effect.each) assert.deepEqual([a.cash, b.cash], [2000 + card.effect.each, 2000 - card.effect.each]);
     }
 });

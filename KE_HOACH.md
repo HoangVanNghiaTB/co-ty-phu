@@ -15,6 +15,7 @@ Game web 3D, luật nhanh có nhiều cách thắng, 2-4 người chơi chung m�
 - Camera cố định nhìn chéo, bàn cờ hình thoi luôn vừa khít màn hình. Không xoay, không phóng to.
 - 4 góc màn hình là 4 người chơi, giữa bàn là xúc xắc và nút tung.
 - Mỗi ô có ba phần: công trình 3D ở phía xa, tên ở giữa, số tiền ở phía gần người xem. Chữ luôn xuôi chiều.
+- Bán đất, hết tiền hoặc bị gió thổi thì công trình rung rồi sụp trong đám bụi.
 - 4 ô ga khác hẳn các ô đất: tàu hỏa 3D trên đường ray, tên trắng trên nền xanh đen.
 - Ô chưa có chủ hiện giá mua màu đỏ. Ô đã có chủ hiện tiền thuê trên nền màu của chủ.
 - 4 ô góc là công trình 3D: cổng làng tam quan, bệnh viện có xe cứu thương, công viên có vòng đu quay, sân bay có đường băng và đài kiểm soát.
@@ -62,14 +63,14 @@ Giảm từ 40 xuống 32 ô để chữ đủ lớn trên điện thoại.
 
 - 4 ga: Hà Nội, Huế, Đà Nẵng, Sài Gòn
 - 2 ô Cơ Hội, 2 ô Khí Vận
-- 2 ô mất tiền: Đóng Thuế (10% tổng tài sản), Mua Đồ Chơi (100 tr)
+- 2 ô mất tiền: Đóng Thuế (10% tổng tài sản), Mua Đồ Chơi (150 tr)
 - 4 góc: Bắt Đầu Hành Trình, Bệnh Viện, Công Viên Thành Phố, Sân Bay
 
 Thẻ sự kiện mang chất Việt: nhận lì xì, được điểm 10 bà thưởng tiền, kẹt xe, đi ăn cưới.
 
 ## 3. Luật chơi
 
-Vốn đầu ván 1500 tr. Mọi mức tiền nằm ở `RULES` trong `src/game/game.js` và `src/data/board.js`.
+Mức tiền theo tỉ lệ của Business Tour ($1.000 = 1 tr). Vốn đầu ván 2000 tr. Giá đất tăng dần theo chiều đi, từ 80 tr (Đất Mũi) đến 530 tr (TP. HCM); nhà ga giá cố định 250 tr. Mọi mức tiền nằm ở `RULES` trong `src/game/game.js` và `src/data/board.js`.
 
 ### Cách thắng
 
@@ -83,24 +84,25 @@ Khi ai đó chỉ còn thiếu một ô để thắng ngay, game báo cho mọi 
 
 ### Mua và xây
 
-- Dừng ở thành phố trống: chỉ mua đất, hoặc mua kèm nhà tranh, nhà ngói, nhà phố. Không cần đủ bộ màu.
-- Khách sạn: phải có nhà phố và đã đi qua Bắt Đầu Hành Trình ít nhất một lần. Muốn nâng cấp phải quay lại đúng thành phố đó (đi bộ hoặc bay tới).
-- Tiền thuê theo giá đất: đất trống 10%, nhà tranh 30%, nhà ngói 60%, nhà phố 110%, khách sạn 200%.
+- Dừng ở thành phố trống: chỉ mua đất, hoặc mua kèm nhà tranh, nhà ngói. Từ vòng 2 của riêng mình (đã qua Bắt Đầu một lần) thì mua kèm thẳng nhà phố được. Không cần đủ bộ màu.
+- Khách sạn: phải có nhà phố, rồi qua Bắt Đầu và quay lại. Thành phố vừa mua lại hoặc đổi được cũng phải đi thêm một vòng mới lên khách sạn. Muốn nâng cấp phải quay lại đúng thành phố đó (đi bộ hoặc bay tới).
+- Tiền thuê theo giá đất: đất trống 10%, nhà tranh 30%, nhà ngói 60%, nhà phố 120%, khách sạn 275% (cạnh cuối từ 1100 tr).
+- Hai bộ bài Cơ Hội, Khí Vận nằm hai bên chùa Một Cột; vào ô nào thì lá trên cùng của bộ đó bay ra và lật lên.
 - Các hệ số nhân chồng nhau: đủ bộ màu ×2, lễ hội ×2 đến ×5, mùa du lịch ×2.
-- Nhà ga: thuê 25, 50, 100 tr khi có 1, 2, 3 ga. Không xây, không bị mua lại.
+- Nhà ga: thuê 50, 100, 200 tr khi có 1, 2, 3 ga. Không xây, không bị mua lại.
 - Mua lại: sau khi trả tiền thuê, được mua thành phố đó với giá gấp 2 lần tiền đất và nhà. Khách sạn không bị mua lại.
-- Thiếu tiền: bán lại đất cho ngân hàng với nửa giá trị. Bán hết vẫn không đủ thì nghỉ chơi, tiền gom được đưa chủ nợ, đất trống trở lại.
+- Thiếu tiền: bán lại đất cho ngân hàng với đúng giá gốc (đất và nhà). Chọn ô muốn bán ngay trên bàn cờ, mỗi ô ghi sẵn tiền nhận được. Bán hết vẫn không đủ thì nghỉ chơi, tiền gom được đưa chủ nợ, đất trống trở lại.
 
 ### 4 góc
 
 | Góc | Tên | Chức năng |
 |---|---|---|
-| 1 | Bắt Đầu Hành Trình | Đi qua hoặc dừng: +200 tr |
-| 2 | Bệnh Viện | Đã đi qua thì lùi lại, chưa qua thì tiến lên, không nhận 200 tr. Đầu lượt sau: trả 50 tr, dùng bảo hiểm, hoặc tung số đôi để ra. Tối đa 3 lượt, lượt thứ 3 trả 50 tr rồi đi tiếp |
-| 3 | Công Viên Thành Phố | +20 tr và mở lễ hội tại một thành phố của mình: thuê ×2. Mở lại đúng chỗ cũ thì ×3, ×4, ×5 |
-| 4 | Sân Bay | Hết lượt. Lượt sau trả 100 tr để bay đến ô bất kỳ, luôn bay theo chiều tiến lên và qua ô bắt đầu vẫn nhận 200 tr, hoặc tung xúc xắc như thường |
+| 1 | Bắt Đầu Hành Trình | Đi qua hoặc dừng: +300 tr |
+| 2 | Bệnh Viện | Đã đi qua thì lùi lại, chưa qua thì tiến lên, không nhận 300 tr. Đầu lượt sau: trả 70 tr, dùng bảo hiểm, hoặc tung số đôi để ra. Tối đa 3 lượt, lượt thứ 3 trả 70 tr rồi đi tiếp |
+| 3 | Công Viên Thành Phố | +30 tr và mở lễ hội tại một thành phố của mình: thuê ×2. Mở lại đúng chỗ cũ thì ×3, ×4, ×5 |
+| 4 | Sân Bay | Hết lượt. Lượt sau trả 150 tr để bay đến ô bất kỳ, luôn bay theo chiều tiến lên và qua ô bắt đầu vẫn nhận 300 tr, hoặc tung xúc xắc như thường |
 
-Bệnh Viện luôn có lối ra rẻ: không đủ 50 tr ở lượt cuối thì có bao nhiêu trả bấy nhiêu.
+Bệnh Viện luôn có lối ra rẻ: không đủ 70 tr ở lượt cuối thì có bao nhiêu trả bấy nhiêu.
 
 ### Thẻ
 

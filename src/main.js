@@ -53,20 +53,35 @@ const PICKS = {
   swapTake: ['chọn thành phố muốn lấy về', null, (t) => `Lấy ${t} về?`, () => 'Đổi luôn'],
 };
 
-function pickTile(p, { reason, options, optional }) {
-  const [prompt, skip, title, yes] = PICKS[reason];
+/** Các ô trong `options` sáng lên chờ được chạm; `skip` là nút trả về null, `ask(ô)` là câu xác nhận và nút đồng ý. */
+function pickOnBoard(prompt, options, skip, ask) {
   return new Promise((resolve) => {
     world.highlight(options);
     const finish = (value) => { picking = null; close(); world.highlight([]); resolve(value); };
-    const close = hud.pickBar(`${p.name} ${prompt}. Chạm vào một ô đang sáng.`, optional ? skip : null, () => finish(null));
+    const close = hud.pickBar(prompt, skip, () => finish(null));
     picking = async (index) => {
       if (!options.includes(index)) return;
       const again = picking;
       picking = () => {};
-      if (await screen.confirmPick(game, index, title(TILES[index].name), yes(index))) finish(index);
+      if (await screen.confirmPick(game, index, ...ask(index))) finish(index);
       else picking = again;
     };
   });
+}
+
+function pickTile(p, { reason, options, optional }) {
+  const [prompt, skip, title, yes] = PICKS[reason];
+  return pickOnBoard(`${p.name} ${prompt}. Chạm vào một ô đang sáng.`, options, optional ? skip : null, (i) => [title(TILES[i].name), yes(i)]);
+}
+
+/** Thiếu tiền: chọn ngay trên bàn cờ ô muốn bán, mỗi ô ghi sẵn tiền nhận được. */
+async function pickSale(p, { amount }) {
+  const tiles = game.tilesOf(p);
+  world.setOffers(Object.fromEntries(tiles.map((i) => [i, game.sellValue(i)])));
+  const tile = await pickOnBoard(`${p.name} cần trả ${amount} tr, còn thiếu ${amount - p.cash} tr. Chạm vào một ô đang sáng để bán.`, tiles, 'Tự động chọn giúp',
+    (i) => [`Bán ${TILES[i].name}?`, `Bán, nhận ${game.sellValue(i)} tr`]);
+  world.setOffers({});
+  return tile == null ? null : { type: 'sell', tile };
 }
 
 /** Hết giờ hoặc đặt lại ván: đóng mọi câu hỏi còn mở. */
@@ -74,16 +89,17 @@ function abandon() {
   screen.abandon();
   picking = null;
   world.highlight([]);
+  world.setOffers({});
 }
 
 const HUMAN = {
   async turn(p) { while ((await hud.waitForTurn(p)) !== 'roll') await screen.showLands(game, p); },
-  buy: (p, data) => screen.chooseBuy(game, p, data),
-  build: (p, data) => screen.chooseBuild(game, p, data),
+  buy: (p, data) => screen.chooseBuy(game, p, data, world.photo),
+  build: (p, data) => screen.chooseBuild(game, p, data, world.photo),
   rent: (p, data) => screen.chooseRent(game, p, data),
-  takeover: (p, data) => screen.chooseTakeover(game, p, data),
+  takeover: (p, data) => screen.chooseTakeover(game, p, data, world.photo),
   hospital: (p, data) => screen.chooseHospital(game, p, data),
-  raise: (p, { amount }) => screen.showLands(game, p, amount),
+  raise: pickSale,
   pick: pickTile,
 };
 
@@ -137,14 +153,16 @@ const ui = {
   },
   async card(p, deck, text) {
     sound.play('card');
+    const from = world.takeCard(deck);
     if (!online && p.kind === 'human' && clock.left > 0) {
-      if ((await clock.wait(() => screen.showCard(p, deck, text))) === SKIP) abandon();
-    } else await fleeting(screen.showCard(p, deck, text, true), PACE.card);
+      if ((await clock.wait(() => screen.showCard(p, deck, text, from))) === SKIP) abandon();
+    } else await fleeting(screen.showCard(p, deck, text, from, true), PACE.card);
+    world.returnCards();
   },
   changed() {
     hud.update(game);
     game.deeds.forEach((d, i) => {
-      if (d) world.setTile(i, d.owner && { color: d.owner.color, inkText: d.owner.token === 3, houses: d.houses, blackout: d.dark > 0, festival: game.festivalAt(i), rent: game.rentOf(i) });
+      if (d && world.setTile(i, d.owner && { color: d.owner.color, inkText: d.owner.token === 3, houses: d.houses, blackout: d.dark > 0, festival: game.festivalAt(i), rent: game.rentOf(i) })) sound.play('collapse', 0.25);
     });
   },
   async broke(p) {
@@ -193,8 +211,9 @@ function present(next, me) {
   for (const p of game.players) world.placeToken(p.token, p.position);
   world.showTokens(game.alive.map((p) => p.token));
   world.setTarget(null);
+  world.returnCards();
   hud.start(game.players, game.teams, me);
-  TILES.forEach((t, i) => { if (t.price) world.setTile(i, null); });
+  TILES.forEach((t, i) => { if (t.price) world.setTile(i, null, true); });
   ui.changed();
   playing = true;
 }

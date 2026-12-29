@@ -5,15 +5,16 @@ import { TILE_COUNT, rollDice, pathFrom, pathBack } from './movement.js';
 import { SKIP } from './timeline.js';
 
 export const RULES = {
-  startCash: 1500, passStart: 200, parkGift: 20, flightFee: 100,
-  hospitalFee: 50, hospitalTurns: 3,
-  sellRate: 0.5, takeoverRate: 2, maxFestival: 5,
+  startCash: 2000, passStart: 300, parkGift: 30, flightFee: 150,
+  hospitalFee: 70, hospitalTurns: 3,
+  sellRate: 1, takeoverRate: 2, maxFestival: 5,
 };
 
-const SAVE_VERSION = 4; // tăng lên khi đổi bàn cờ hoặc luật khiến ván cũ không còn đúng
+const SAVE_VERSION = 6; // tăng lên khi đổi bàn cờ hoặc luật khiến ván cũ không còn đúng
 
 const HOSPITAL = TILES.findIndex((t) => t.type === 'hospital');
 const LANDS = SIDES.flat();
+const FIRST_LAP = 2; // vòng đầu chỉ xây được đến nhà ngói
 const TIME_UP = 'Hết giờ mất rồi, mình đứng yên lượt này nhé!';
 const half = (n) => Math.ceil(n / 2);
 
@@ -35,7 +36,8 @@ export class Game {
       team: i, ...p, cash: RULES.startCash, position: 0, lap: 1, out: false,
       sick: 0, flying: false, cards: { insurance: 0, angel: 0, discount: 0 }, near: [],
     }));
-    this.deeds = TILES.map((t) => (t.price ? { owner: null, houses: 0, dark: 0 } : null));
+    // ready: từ lần mua hoặc xây gần nhất, chủ đất đã đi qua ô bắt đầu
+    this.deeds = TILES.map((t) => (t.price ? { owner: null, houses: 0, dark: 0, ready: false } : null));
     this.decks = { chance: [], fortune: [] };
   }
 
@@ -68,27 +70,31 @@ export class Game {
   /** Giá đất cộng nhà ở cấp `level` (mặc định là cấp hiện tại). */
   valueOf(i, level = this.deeds[i].houses) { return TILES[i].price + (level ? level * this.houseCost(i) : 0); }
   sellValue(i) { return Math.floor(this.valueOf(i) * RULES.sellRate); }
-  takeoverPrice(i) { return this.valueOf(i) * RULES.takeoverRate; }
+  takeoverPrice(i, level) { return this.valueOf(i, level) * RULES.takeoverRate; }
   festivalAt(i) { return this.festival?.tile === i ? this.festival.level : 1; }
 
-  /** Tiền thuê nếu ô ở cấp `level`; các hệ số nhân chồng lên nhau. */
-  rentOf(i, level = this.deeds[i]?.houses) {
+  /** Tiền thuê nếu ô ở cấp `level` và thuộc về `owner`; các hệ số nhân chồng lên nhau. */
+  rentOf(i, level = this.deeds[i]?.houses, owner = this.deeds[i]?.owner) {
     const deed = this.deeds[i], tile = TILES[i];
-    if (!deed?.owner || deed.dark) return 0;
+    if (!owner || deed.dark) return 0;
+    const has = (t) => t === i || this.deeds[t].owner === owner;
     const season = this.season ? 2 : 1;
-    if (tile.type === 'station') return STATION_RENT[STATIONS.filter((t) => this.deeds[t].owner === deed.owner).length - 1] * season;
-    return tile.rent[level] * (this.ownsGroup(deed.owner, tile.group) ? 2 : 1) * this.festivalAt(i) * season;
+    if (tile.type === 'station') return STATION_RENT[STATIONS.filter(has).length - 1] * season;
+    return tile.rent[level] * (groupTiles(tile.group).every(has) ? 2 : 1) * this.festivalAt(i) * season;
   }
 
   liquidValue(p) { return this.tilesOf(p).reduce((sum, i) => sum + this.sellValue(i), 0); }
   netWorth(p) { return p.cash + this.tilesOf(p).reduce((sum, i) => sum + this.valueOf(i), 0); }
 
-  /** Các cấp có thể xây lên ở ô `i`: nhà phố trở xuống tùy ý, khách sạn cần có nhà phố và từ vòng 2. */
+  /** Cấp `level` ở ô `i` đã mở với `p` chưa: nhà phố từ vòng 2 của riêng người đó, khách sạn thì có nhà phố rồi đi thêm một vòng. */
+  unlocked(p, i, level) {
+    if (level === HOTEL) return this.deeds[i].houses === HOTEL - 1 && this.deeds[i].ready;
+    return level <= FIRST_LAP || p.lap >= 2;
+  }
+  /** Các cấp có thể xây lên ở ô `i`. */
   buildLevels(p, i) {
     if (!TILES[i].group) return []; // nhà ga không xây được
-    const { houses } = this.deeds[i];
-    const levels = houses < HOTEL - 1 ? [1, 2, 3].filter((l) => l > houses) : houses < HOTEL && p.lap >= 2 ? [HOTEL] : [];
-    return levels.filter((l) => this.buildCost(i, l) <= p.cash);
+    return LEVELS.map((_, l) => l).filter((l) => l > this.deeds[i].houses && this.unlocked(p, i, l) && this.buildCost(i, l) <= p.cash);
   }
   buildCost(i, level) { return (level - this.deeds[i].houses) * this.houseCost(i); }
 
@@ -125,7 +131,7 @@ export class Game {
 
   /** Trả đất về ngân hàng. */
   release(i) {
-    Object.assign(this.deeds[i], { owner: null, houses: 0, dark: 0 });
+    Object.assign(this.deeds[i], { owner: null, houses: 0, dark: 0, ready: false });
     if (this.festival?.tile === i) this.festival = null;
   }
 
@@ -143,7 +149,9 @@ export class Game {
     const tiles = this.tilesOf(p).sort((a, b) => this.sellValue(a) - this.sellValue(b));
     const spare = tiles.filter((i) => !precious(i));
     const pool = spare.length ? spare : tiles;
-    this.sell(p, pool.find((i) => p.cash + this.sellValue(i) >= amount) ?? pool[0]);
+    const tile = pool.find((i) => p.cash + this.sellValue(i) >= amount) ?? pool[0];
+    this.sell(p, tile);
+    return tile;
   }
 
   /** Trả tiền cho `creditor` (hoặc ngân hàng). Trả về false nếu hết tiền và nghỉ chơi. */
@@ -154,7 +162,9 @@ export class Game {
     }
     while (p.cash < amount) {
       const action = await this.ui.decide(p, 'raise', { amount });
-      if (action?.type !== 'sell' || !this.sell(p, action.tile)) this.autoSell(p, amount);
+      const before = p.cash;
+      const tile = action?.type === 'sell' && this.sell(p, action.tile) ? action.tile : this.autoSell(p, amount);
+      await this.ui.say(`${p.name} bán ${TILES[tile].name}, nhận ${p.cash - before} tr.`); // chờ một nhịp để xem nhà sụp
     }
     this.gain(p, -amount);
     if (creditor) this.gain(creditor, amount);
@@ -258,6 +268,7 @@ export class Game {
   /** Đi qua hoặc dừng ở ô bắt đầu: nhận tiền. Nâng cấp nhà thì phải quay lại đúng thành phố đó. */
   passStart(p) {
     p.lap++;
+    for (const i of this.tilesOf(p)) this.deeds[i].ready = true;
     this.gain(p, RULES.passStart);
     return this.ui.say(`Qua Bắt Đầu Hành Trình, nhận ${RULES.passStart} tr!`);
   }
@@ -275,7 +286,7 @@ export class Game {
 
   async build(p, i, level) {
     const cost = this.buildCost(i, level);
-    this.deeds[i].houses = level;
+    Object.assign(this.deeds[i], { houses: level, ready: false });
     this.gain(p, -cost);
     this.ui.effect('build', i);
     await this.ui.say(`Xây ${LEVELS[level].toLowerCase()} ở ${TILES[i].name}!`);
@@ -318,7 +329,8 @@ export class Game {
       const options = tile.group ? this.buildLevels(p, i) : [];
       const level = options.length ? await this.ui.decide(p, 'build', { tile: i, options }) : null;
       if (options.includes(level)) return this.build(p, i, level);
-      return this.ui.say(`Ghé thăm ${tile.name} của ${deed.owner === p ? 'mình' : 'đồng đội'}.`);
+      const wait = tile.group && deed.houses < HOTEL && !this.unlocked(p, i, deed.houses + 1);
+      return this.ui.say(`Ghé thăm ${tile.name} của ${deed.owner === p ? 'mình' : 'đồng đội'}.${wait ? ` Qua Bắt Đầu rồi quay lại thì xây được ${LEVELS[deed.houses + 1].toLowerCase()}!` : ''}`);
     }
     if (!(await this.payRent(p, i))) return;
     return this.offerTakeover(p, i);
@@ -326,7 +338,7 @@ export class Game {
 
   async buy(p, i) {
     const tile = TILES[i], deed = this.deeds[i];
-    const options = (tile.group ? [0, 1, 2, 3] : [0]).filter((l) => this.valueOf(i, l) <= p.cash);
+    const options = LEVELS.map((_, l) => l).filter((l) => (tile.group ? this.unlocked(p, i, l) : !l) && this.valueOf(i, l) <= p.cash);
     if (!options.length) return this.ui.say(`Chưa đủ tiền mua ${tile.name}.`);
     const level = await this.ui.decide(p, 'buy', { tile: i, options });
     if (!options.includes(level)) return this.ui.say(`Mình chưa mua ${tile.name}.`);
@@ -364,7 +376,7 @@ export class Game {
     const choice = await this.ui.decide(p, 'takeover', { tile: i, costs, options });
     if (!options.includes(choice)) return;
     if (choice === 'discount') p.cards.discount--;
-    deed.owner = p;
+    Object.assign(deed, { owner: p, ready: false });
     this.gain(p, -costs[choice]);
     this.gain(owner, costs[choice]);
     owner.near = this.winningTiles(owner);
@@ -514,8 +526,8 @@ export class Game {
     const give = await this.pick(p, 'swapGive', mine);
     const take = await this.pick(p, 'swapTake', theirs);
     const other = this.deeds[take].owner;
-    this.deeds[give].owner = other;
-    this.deeds[take].owner = p;
+    Object.assign(this.deeds[give], { owner: other, ready: false });
+    Object.assign(this.deeds[take], { owner: p, ready: false });
     this.ui.changed();
     this.ui.effect('swap', give);
     this.ui.effect('swap', take);

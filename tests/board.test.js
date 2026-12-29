@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { TILES, GROUPS } from '../src/data/board.js';
+import { TILES, GROUPS, SIDES, DESCRIPTIONS } from '../src/data/board.js';
+import { CARDS } from '../src/data/cards.js';
+import { RULES } from '../src/game/game.js';
 import { rollDice, pathFrom } from '../src/game/movement.js';
 import { tileLayout, slotPosition, HALF } from '../src/scene/layout.js';
 import { quaternionFor, topValue } from '../src/scene/diceMath.js';
@@ -12,6 +14,21 @@ test('bàn cờ 32 ô đúng cơ cấu', () => {
   assert.deepEqual(['land', 'station', 'chance', 'fortune', 'tax'].map(count), [18, 4, 2, 2, 2]);
   assert.deepEqual([0, 8, 16, 24].map((i) => TILES[i].type), ['start', 'hospital', 'park', 'airport']);
   for (const id of Object.keys(GROUPS)) assert.ok([2, 3].includes(TILES.filter((t) => t.group === id).length));
+});
+
+test('giá đất tăng dần theo chiều đi, khách sạn cạnh cuối từ 1100 tr', () => {
+  const lands = SIDES.flat().map((i) => TILES[i]);
+  lands.slice(1).forEach((t, k) => assert.ok(t.price > lands[k].price, t.name));
+  for (const t of lands) t.rent.slice(1).forEach((r, k) => assert.ok(r > t.rent[k], t.name));
+  for (const i of SIDES[3]) assert.ok(TILES[i].rent[4] >= 1100, TILES[i].name);
+});
+
+test('số tiền trong lời giải thích khớp với luật', () => {
+  const { passStart, hospitalFee, parkGift, flightFee } = RULES;
+  const amounts = (text) => [...text.matchAll(/(\d+) tr/g)].map((m) => +m[1]);
+  assert.deepEqual(['start', 'hospital', 'park', 'airport'].map((k) => amounts(DESCRIPTIONS[k])), [[passStart], [hospitalFee], [parkGift], [flightFee, passStart]]);
+  for (const { text, effect } of [...CARDS.chance, ...CARDS.fortune])
+    assert.deepEqual(amounts(text), effect.perHouse ? [effect.perHouse] : effect.goto === 'Bắt Đầu Hành Trình' ? [passStart] : [], text);
 });
 
 test('đi đúng số ô và vòng qua ô bắt đầu', () => {

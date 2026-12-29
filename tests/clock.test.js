@@ -28,10 +28,10 @@ test('hết giờ: đứng yên, không mua gì, giữ vé bay, vẫn nằm vi�
   const { game, players: [a] } = table({ answers: { turn: () => SKIP, buy: () => SKIP, pick: () => SKIP, hospital: () => SKIP, raise: () => SKIP } });
   a.position = 5;
   await game.takeTurn(a);
-  assert.deepEqual([a.position, a.cash], [5, 1500]);
+  assert.deepEqual([a.position, a.cash], [5, 2000]);
   a.position = 24; a.flying = true;
   await game.takeTurn(a);
-  assert.deepEqual([a.position, a.flying, a.cash], [24, true, 1500]);
+  assert.deepEqual([a.position, a.flying, a.cash], [24, true, 2000]);
   a.position = 8; a.flying = false; a.sick = 3;
   for (const left of [2, 1, 1]) { await game.takeTurn(a); assert.deepEqual([a.position, a.sick], [8, left]); }
   a.position = 17; await game.land(a);
