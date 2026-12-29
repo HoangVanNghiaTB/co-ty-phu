@@ -7,7 +7,7 @@ import { C } from './scene/art.js';
 
 const KEY = 'co-ty-phu:khoa';
 const TEAMS = ['Đội 1', 'Đội 2'];
-const PLAYER_FIRST = new Set(['turn', 'roll', 'move', 'fly', 'money', 'card', 'broke']); // tham số đầu là người chơi
+const PLAYER_FIRST = new Set(['first', 'turn', 'roll', 'move', 'fly', 'money', 'card', 'broke']); // tham số đầu là người chơi
 
 export const roomInLink = () => new URLSearchParams(location.search).get('phong');
 const linkTo = (code) => `${location.origin}${location.pathname}?phong=${code}`;
@@ -173,8 +173,10 @@ export async function playOnline(code, app) {
     app.abandon(); app.timeline.stop(); app.world.halt(); app.freeze(false); app.speed = 1;
     const game = mirror(state);
     app.present(game, room.you);
-    app.ui.current = game.players[game.turn];
-    app.world.setActive(app.ui.current.token); app.hud.setActive(app.ui.current);
+    if (game.begun) { // chưa bốc thăm xong thì đừng lộ người đi đầu
+      app.ui.current = game.players[game.turn];
+      app.world.setActive(app.ui.current.token); app.hud.setActive(app.ui.current);
+    } else app.ui.current = null;
     markOffline();
     if (ask) queue.push(receiveAsk(ask));
     if (paused) showPaused(true);

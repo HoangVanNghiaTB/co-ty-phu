@@ -113,6 +113,7 @@ Bệnh Viện luôn có lối ra rẻ: không đủ 70 tr ở lượt cuối th�
 
 ### Khác
 
+- Vào trận thì bốc thăm ngẫu nhiên người đi đầu, rồi đi lần lượt theo ghế.
 - Tung đôi được đi thêm, 3 lần đôi liên tiếp thì vào bệnh viện.
 - 2 đấu 2: Nón Lá và Trâu gặp Xích Lô và Tô Phở. Đồng đội không trả tiền thuê cho nhau và xây giúp được. Ba cách thắng ngay tính theo từng người, một người đạt là cả đội thắng.
 - Đã bỏ so với luật cũ: đấu giá, trao đổi, gửi đất ngân hàng, biệt thự.

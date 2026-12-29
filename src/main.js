@@ -3,7 +3,7 @@ import '@fontsource/be-vietnam-pro/800.css';
 import './style.css';
 import { TILES } from './data/board.js';
 import { SEATS, CHARACTERS, seated } from './data/players.js';
-import { Game, RULES } from './game/game.js';
+import { Game, RULES, drawFirst } from './game/game.js';
 import { decideAI } from './game/ai.js';
 import { createWorld } from './scene/world.js';
 import * as screen from './ui/hud.js';
@@ -123,6 +123,21 @@ const ui = {
     if (!online) { clock.reset(); saveGame(game); }
     if (online ? online.isMe(p) : p.kind === 'human') sound.play('turn');
   },
+  /** Bốc thăm người đi đầu: khung sáng chạy qua các bảng tên, chậm dần rồi dừng ở `p`. */
+  async first(p) {
+    const { players } = game, steps = players.length * 2 + players.indexOf(p) + 1, spin = 2200;
+    ui.current = null;
+    for (let i = 0; i < steps; i++) {
+      hud.setActive(players[i % players.length]);
+      sound.play('tap');
+      await pause(((2 * (i + 1)) / (steps * (steps + 1))) * spin * speed);
+    }
+    ui.current = p;
+    world.setActive(p.token);
+    hud.say(p, 'Mình được đi trước!');
+    sound.play('turn');
+    await pause((PACE.first - spin) * speed);
+  },
   async say(text) { hud.say(ui.current, text); await pause(PACE.say(text) * speed); },
   async roll(p, values) {
     hud.say(p, 'Tung nào…');
@@ -197,7 +212,7 @@ async function newGame() {
   if (!choice) return null;
   const { kinds, cast, maxRounds, teams } = choice;
   const players = SEATS.flatMap((_, token) => (kinds[token] === 'none' ? [] : [{ ...seated(token, cast[token]), kind: kinds[token], team: teams ? token % 2 : token }]));
-  return new Game({ players, ui, maxRounds });
+  return new Game({ players, ui, maxRounds, first: drawFirst(players) });
 }
 
 /** Bày bàn cờ theo đúng trạng thái của `next`. `me` là chỗ ngồi của mình khi chơi online. */

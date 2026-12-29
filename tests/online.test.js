@@ -16,7 +16,7 @@ async function until(check, what) {
 /** Máy chủ thật ở cổng ngẫu nhiên, chạy nhanh. */
 async function start(t, options) {
   const http = createServer((_, r) => r.end('ok'));
-  const hub = attachRooms(http, { speed: 0, alone: true, ...options });
+  const hub = attachRooms(http, { speed: 0, alone: true, first: 0, ...options });
   await new Promise((r) => http.listen(0, '127.0.0.1', r));
   t.after(() => { hub.close(); http.close(); http.closeAllConnections(); });
   return { hub, port: http.address().port };

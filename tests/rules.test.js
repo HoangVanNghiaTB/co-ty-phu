@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TILES, STATIONS, SIDES, groupTiles } from '../src/data/board.js';
 import { CARDS } from '../src/data/cards.js';
+import { drawFirst } from '../src/game/game.js';
+import { SKIP } from '../src/game/timeline.js';
 import { PACE, trackCoins } from '../src/game/pace.js';
 import { table } from './helpers.js';
 
@@ -295,4 +297,16 @@ test('cọc xu: người nhận chờ người trả, settle chờ cọc cuối 
   assert.deepEqual(slept, [PACE.coins + 150, PACE.follow + PACE.coins + 150]);
   await new Promise((r) => setTimeout(r, 80));
   assert.equal(coins.move(b, 300), 0); // tiền của ngân hàng thì trượt ra ngay
+});
+
+test('người đi đầu được bốc thăm: đi từ người đó, đủ một vòng mới tính vòng mới', async () => {
+  const { game, players } = table({ n: 3, first: 2, maxRounds: 2, answers: { turn: () => SKIP } });
+  const seen = [];
+  game.ui.first = async (p) => { seen.push(`đầu ${p.name}`); };
+  game.ui.turn = (p) => seen.push(`${game.round} ${p.name}`);
+  await game.run();
+  assert.deepEqual(seen, ['đầu P2', '1 P2', '1 P0', '1 P1', '2 P2', '2 P0', '2 P1']);
+  const count = [0, 0, 0];
+  for (let i = 0; i < 3000; i++) count[drawFirst(players)]++;
+  assert.ok(count.every((n) => n > 800), `${count}`);
 });

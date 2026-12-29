@@ -1,7 +1,7 @@
 // Phòng chơi online. Máy chủ giữ ván và chạy luật; trình duyệt chỉ hiện hình và gửi lựa chọn.
 import { randomInt } from 'node:crypto';
 import { WebSocketServer } from 'ws';
-import { Game } from '../src/game/game.js';
+import { Game, drawFirst } from '../src/game/game.js';
 import { decideAI } from '../src/game/ai.js';
 import { SEATS, CHARACTERS, seated, isCharacter } from '../src/data/players.js';
 import { createTimeline, createClock } from '../src/game/timeline.js';
@@ -11,6 +11,7 @@ const MINUTE = 60_000;
 const MAX_ROOMS = 300;
 const DEFAULTS = {
   speed: 1, turnMs: TURN_MS,
+  first: null, // ghế đi đầu; null là bốc thăm
   lobbyGrace: 5 * MINUTE, // rời trang để gửi link mời thì vẫn giữ chỗ
   hostGrace: 30_000, // chủ phòng mất mạng lâu hơn thì người khác làm chủ phòng
   emptyGrace: 10 * MINUTE, // cả phòng mất mạng lâu hơn thì đóng phòng
@@ -162,7 +163,7 @@ class Room {
     if (players.length < 2) return;
     this.timeline = createTimeline();
     this.clock = createClock(this.timeline, this.options.turnMs);
-    this.game = new Game({ players, ui: this.createUi(), maxRounds: this.rounds });
+    this.game = new Game({ players, ui: this.createUi(), maxRounds: this.rounds, first: this.options.first ?? drawFirst(players) });
     Object.assign(this, { playing: true, sleeping: false, pending: null, flying: false, dirty: false });
     this.announce();
     for (const s of this.seats) this.sync(s);
@@ -198,6 +199,7 @@ class Room {
     };
     const emit = (name, ...args) => { flush(); this.broadcast({ t: 'ev', name, args, now: this.flying }); };
     return {
+      first: (p) => { emit('first', at(p)); return wait(PACE.first); },
       turn: (p) => { this.clock.reset(); this.dirty = true; emit('turn', at(p)); },
       say: (text) => { emit('say', text); return wait(PACE.say(text)); },
       roll: (p, values) => { emit('roll', at(p), values); return wait(PACE.dice + PACE.total); },

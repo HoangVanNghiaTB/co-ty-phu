@@ -18,17 +18,21 @@ const FIRST_LAP = 2; // vòng đầu chỉ xây được đến nhà ngói
 const TIME_UP = 'Hết giờ mất rồi, mình đứng yên lượt này nhé!';
 const half = (n) => Math.ceil(n / 2);
 
+/** Bốc thăm số thứ tự người đi đầu. */
+export const drawFirst = (players) => Math.floor(Math.random() * players.length);
+
 export class Game {
   /**
    * players: [{ name, color, token, kind: 'human' | 'ai', team? }]. Không có `team` thì mỗi người một phe.
-   * maxRounds: 0 là chơi đến khi có người thắng.
+   * maxRounds: 0 là chơi đến khi có người thắng. first: số thứ tự người đi đầu.
    */
-  constructor({ players, ui, random = Math.random, maxRounds = 0 }) {
+  constructor({ players, ui, random = Math.random, maxRounds = 0, first = 0 }) {
     this.ui = ui;
     this.random = random;
     this.maxRounds = maxRounds;
     this.round = 1;
-    this.turn = 0; // số thứ tự người đang đi
+    this.first = this.turn = first; // số thứ tự người đi đầu, người đang đi
+    this.begun = false;
     this.season = 0; // số vòng còn lại của mùa du lịch
     this.festival = null; // { tile, level }
     this.victory = null; // { player, reason } khi thắng ngay
@@ -44,17 +48,17 @@ export class Game {
   // ---- lưu ván ----
   /** Dữ liệu thuần để lưu, lấy vào đầu lượt. */
   toJSON() {
-    const { maxRounds, round, turn, season, festival, players, decks } = this;
+    const { maxRounds, round, turn, first, begun, season, festival, players, decks } = this;
     const deeds = this.deeds.map((d) => d && { ...d, owner: d.owner ? players.indexOf(d.owner) : null });
-    return { version: SAVE_VERSION, maxRounds, round, turn, season, festival, players, decks, deeds };
+    return { version: SAVE_VERSION, maxRounds, round, turn, first, begun, season, festival, players, decks, deeds };
   }
 
   /** Dựng lại ván từ dữ liệu đã lưu. Trả về null nếu dữ liệu hỏng hoặc thuộc bản cũ. */
   static restore(data, { ui, random }) {
     if (data?.version !== SAVE_VERSION || data.deeds?.length !== TILES.length || !data.players?.[data.turn]) return null;
-    const { players, deeds, maxRounds, round, turn, season, festival, decks } = structuredClone(data);
+    const { players, deeds, maxRounds, round, turn, first = 0, begun = true, season, festival, decks } = structuredClone(data);
     const game = new Game({ players, ui, random, maxRounds });
-    Object.assign(game, { players, round, turn, season, festival, decks });
+    Object.assign(game, { players, round, turn, first, begun, season, festival, decks });
     game.deeds = deeds.map((d) => d && { ...d, owner: players[d.owner] ?? null });
     return game;
   }
@@ -184,13 +188,17 @@ export class Game {
 
   // ---- vòng chơi ----
   async run() {
+    if (!this.begun) {
+      this.begun = true;
+      await this.ui.first(this.players[this.first]);
+    }
     for (;;) {
       const p = this.players[this.turn];
       if (!p.out) await this.takeTurn(p);
       await this.ui.settle(); // tiền đi tới nơi rồi mới sang lượt người khác
       if (this.over) break;
       const next = (this.turn + 1) % this.players.length;
-      if (next === 0) {
+      if (next === this.first) { // về lại người đi đầu là hết một vòng
         if (this.maxRounds && this.round >= this.maxRounds) break;
         this.nextRound();
       }
