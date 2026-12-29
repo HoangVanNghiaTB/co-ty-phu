@@ -87,6 +87,7 @@ Khi ai đó chỉ còn thiếu một ô để thắng ngay, game báo cho mọi 
 - Dừng ở thành phố trống: chỉ mua đất, hoặc mua kèm nhà tranh, nhà ngói. Từ vòng 2 của riêng mình (đã qua Bắt Đầu một lần) thì mua kèm thẳng nhà phố được. Không cần đủ bộ màu.
 - Khách sạn: phải có nhà phố, rồi qua Bắt Đầu và quay lại. Thành phố vừa mua lại hoặc đổi được cũng phải đi thêm một vòng mới lên khách sạn. Muốn nâng cấp phải quay lại đúng thành phố đó (đi bộ hoặc bay tới).
 - Tiền thuê theo giá đất: đất trống 10%, nhà tranh 30%, nhà ngói 60%, nhà phố 120%, khách sạn 275% (cạnh cuối từ 1100 tr).
+- Tiền hiện thành cọc xu cạnh bàn cờ phía mỗi người: 1 đồng = 10 tr, 1 cọc = 20 đồng, đầu ván có 10 cọc. Mất tiền thì xu rời cọc vào giữa bàn cờ, nhận tiền thì ngược lại; xu tới nơi mới sang lượt sau.
 - Hai bộ bài Cơ Hội, Khí Vận nằm hai bên chùa Một Cột; vào ô nào thì lá trên cùng của bộ đó bay ra và lật lên.
 - Các hệ số nhân chồng nhau: đủ bộ màu ×2, lễ hội ×2 đến ×5, mùa du lịch ×2.
 - Nhà ga: thuê 50, 100, 200 tr khi có 1, 2, 3 ga. Không xây, không bị mua lại.

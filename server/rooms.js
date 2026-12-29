@@ -5,7 +5,7 @@ import { Game } from '../src/game/game.js';
 import { decideAI } from '../src/game/ai.js';
 import { SEATS, CHARACTERS, seated, isCharacter } from '../src/data/players.js';
 import { createTimeline, createClock } from '../src/game/timeline.js';
-import { PACE, TURN_MS } from '../src/game/pace.js';
+import { PACE, TURN_MS, trackCoins } from '../src/game/pace.js';
 
 const MINUTE = 60_000;
 const MAX_ROOMS = 300;
@@ -190,6 +190,7 @@ class Room {
   createUi() {
     const at = (p) => this.game.players.indexOf(p);
     const wait = (ms) => this.timeline.sleep(ms * this.options.speed);
+    const coins = trackCoins(wait);
     const flush = () => {
       if (!this.dirty) return;
       this.dirty = false;
@@ -215,7 +216,8 @@ class Room {
         await wait(total * (1 - t));
         this.flying = false;
       },
-      money: (p, amount) => emit('money', at(p), amount),
+      money: (p, amount) => { coins.move(p, amount); emit('money', at(p), amount); },
+      settle: () => coins.settle(),
       effect: (name, tile) => emit('effect', name, tile),
       card: (p, deck, text) => { emit('card', at(p), deck, text); return wait(PACE.card); },
       broke: (p) => { emit('broke', at(p)); return wait(PACE.broke); },

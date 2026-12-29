@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TILES, STATIONS, SIDES, groupTiles } from '../src/data/board.js';
 import { CARDS } from '../src/data/cards.js';
+import { PACE, trackCoins } from '../src/game/pace.js';
 import { table } from './helpers.js';
 
 const at = (name) => TILES.findIndex((t) => t.name === name);
@@ -270,4 +271,28 @@ test('mọi thẻ đều chạy được và ô đích có thật', async () => 
       if (card.effect.cash) assert.equal(a.cash, 2000 + card.effect.cash);
       if (card.effect.each) assert.deepEqual([a.cash, b.cash], [2000 + card.effect.each, 2000 - card.effect.each]);
     }
+});
+
+test('tiền đi tới nơi rồi mới sang lượt người khác', async () => {
+  const { game, players: [a, b] } = table({ maxRounds: 1, answers: { buy: () => null, pick: () => null } });
+  const seen = [], { ui } = game;
+  ui.turn = (p) => seen.push(p === a ? 'lượt a' : 'lượt b');
+  ui.money = () => seen.push('tiền');
+  ui.settle = async () => { await null; seen.push('tới nơi'); };
+  a.position = 8; b.position = 0; // a: 8 + 3 là ô thuế; b: 0 + 5 là ô Cơ Hội
+  game.decks.chance = [{ text: '', effect: { keep: 'angel' } }];
+  game.random = dice(1, 2, 2, 3);
+  await game.run();
+  assert.deepEqual(seen, ['lượt a', 'tiền', 'tới nơi', 'lượt b', 'tới nơi']);
+});
+
+test('cọc xu: người nhận chờ người trả, settle chờ cọc cuối cùng', async () => {
+  const slept = [];
+  const coins = trackCoins(async (ms) => { slept.push(ms); });
+  const [a, b] = [{}, {}];
+  assert.deepEqual([coins.move(a, -50), coins.move(b, 50), coins.move(b, 0)], [0, PACE.follow, 0]);
+  await coins.settle();
+  assert.deepEqual(slept, [PACE.coins + 150, PACE.follow + PACE.coins + 150]);
+  await new Promise((r) => setTimeout(r, 80));
+  assert.equal(coins.move(b, 300), 0); // tiền của ngân hàng thì trượt ra ngay
 });

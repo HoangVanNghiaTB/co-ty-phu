@@ -6,6 +6,7 @@ import { seated } from '../data/players.js';
 import { createToken, createMarker, keepBright } from './tokens.js';
 import { createDice } from './dice.js';
 import { createDecks } from './decks.js';
+import { createCoins } from './coins.js';
 import { PACE } from '../game/pace.js';
 import { slotPosition, onTile, fromView, HALF, TILE_H } from './layout.js';
 
@@ -87,7 +88,7 @@ export function createWorld(container, players) {
   bamboo.traverse((m) => { m.castShadow = false; }); // bóng của tre tốn nhất mà ở tận ngoài rìa
   bamboo.position.y = -0.46; scene.add(bamboo);
   const lamps = [];
-  for (const [r, n, c, turn] of [[-5.6, -4.6, '#F0584A', 0.8], [5.6, -4.6, '#FFC63D', 0.8]]) {
+  for (const [r, n, c, turn] of [[-6.9, -4.3, '#F0584A', 0.8], [6.9, -4.3, '#FFC63D', 0.8]]) {
     const l = createLantern(c);
     lamps.push(l.userData.lamp);
     const p = fromView(r, n);
@@ -97,6 +98,8 @@ export function createWorld(container, players) {
 
   const decks = createDecks();
   scene.add(decks.group);
+  const coins = createCoins();
+  scene.add(coins.group);
   const dice = createDice();
   scene.add(dice.group);
 
@@ -433,6 +436,16 @@ export function createWorld(container, players) {
   Object.assign(api, {
     camera, renderer, tokens, dice: dice.dice, setTile, placeToken, setCharacter,
     burst, photo,
+    /** Xếp đúng `cash` thành cọc xu cạnh bàn cờ, phía người ngồi ghế `slot`. */
+    setCash(slot, cash) { if (coins.set(slot, cash)) renderer.shadowMap.needsUpdate = true; },
+    clearCash: coins.clear,
+    /** Xu rời cọc vào giữa bàn cờ (mất tiền) hoặc từ giữa bàn cờ về cọc (nhận tiền), sau `wait` mili giây. */
+    async moveCash(slot, amount, wait = 0) {
+      const step = coins.move(slot, amount);
+      if (!step) return;
+      if (wait) await animate(wait / 1000, () => {});
+      await animate(PACE.coins / 1000, step);
+    },
     /** Nhấc lá trên cùng khỏi bộ bài. Trả về tâm và bề ngang của lá đó trên màn hình. */
     takeCard(deck) {
       const top = decks.tops[deck], at = top.getWorldPosition(new THREE.Vector3()).project(camera);
@@ -442,7 +455,7 @@ export function createWorld(container, players) {
     },
     returnCards() { for (const top of Object.values(decks.tops)) top.visible = true; renderer.shadowMap.needsUpdate = true; },
     /** Bỏ mọi chuyển động đang dở, trước khi đặt lại cả ván. */
-    halt() { running.clear(); debris.clear(); highlight([]); board.setTarget(null); board.setOffers({}); },
+    halt() { running.clear(); coins.clear(); debris.clear(); highlight([]); board.setTarget(null); board.setOffers({}); },
     async rollDice(values) {
       await dice.roll(values, animate);
       const [a, b] = dice.dice.map((d) => d.position);

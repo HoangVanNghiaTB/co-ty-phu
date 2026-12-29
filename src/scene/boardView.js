@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { TILES, GROUPS } from '../data/board.js';
-import { tileLayout, onTile, fromView, TILE_W, TILE_D, TILE_H, HALF } from './layout.js';
+import { tileLayout, onTile, TILE_W, TILE_D, TILE_H, HALF } from './layout.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { drawArt, C } from './art.js';
 import { createBuilding, createCorner, createFestoon, createTrain, SHARED } from './models.js';
@@ -280,7 +280,7 @@ export function createBoard() {
       if (still) return;
       for (const f of Object.values(frames)) f.material.opacity = 0.86 + Math.sin(seconds * 4) * 0.14;
       if (!festive) return;
-      festive.badge.position.y = festive.height + Math.sin(seconds * 2) * 0.04;
+      festive.badge.position.y = BADGE_Y + Math.sin(seconds * 2) * 0.04;
       festive.rain.move(seconds);
     },
     /** Các ô (cùng công trình trên đó) giữ nguyên độ sáng khi cả cảnh tối đi. */
@@ -323,17 +323,9 @@ export function createBoard() {
       mesh.position.set(at.x, TILE_H, at.z); mesh.rotation.y = tileLayout(index).angle;
       if (state.festival > 1) {
         const badge = festivalBadge(state.festival), rain = confettiRain();
-        // hai cạnh dưới, đoạn gần góc: đẩy biển vào khoảng trống giữa bàn để không che giá ô phía sau
-        const side = index < 8 ? 1 : index > 24 ? -1 : 0;
-        const depth = side === 1 ? index - 3 : 29 - index;
-        if (side && depth > 0) {
-          const { x, z } = fromView(side * (0.55 + depth * 0.2), 0);
-          badge.position.set(x, 0, z).applyAxisAngle(new THREE.Vector3(0, 1, 0), -tileLayout(index).angle);
-        }
-        const height = BADGE_Y - (side && depth > 0 ? depth * 0.15 : 0);
-        badge.position.y = height;
+        badge.position.y = BADGE_Y; // ngay giữa, phía trên công trình
         mesh.add(createFestoon(), badge, rain.mesh);
-        festive = { index, badge, height, rain };
+        festive = { index, badge, rain };
       }
       group.add(mesh);
       buildings[index] = { mesh, key, look: `${state.color}${state.houses}`, houses: state.houses, color: state.color };

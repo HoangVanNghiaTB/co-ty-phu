@@ -175,6 +175,7 @@ export class Game {
   async goBroke(p, creditor) {
     const total = p.cash + this.liquidValue(p);
     this.tilesOf(p).forEach((i) => this.release(i));
+    if (p.cash) this.gain(p, -p.cash);
     if (creditor) this.gain(creditor, total);
     Object.assign(p, { cash: 0, out: true, sick: 0, flying: false, cards: { insurance: 0, angel: 0, discount: 0 } });
     this.ui.changed();
@@ -186,6 +187,7 @@ export class Game {
     for (;;) {
       const p = this.players[this.turn];
       if (!p.out) await this.takeTurn(p);
+      await this.ui.settle(); // tiền đi tới nơi rồi mới sang lượt người khác
       if (this.over) break;
       const next = (this.turn + 1) % this.players.length;
       if (next === 0) {
@@ -244,6 +246,7 @@ export class Game {
       }
       await this.advance(p, values[0] + values[1]);
       if (this.over || p.out || p.sick || p.flying || !isDouble) return;
+      await this.ui.settle();
       await this.ui.say('Tung được đôi, mình đi thêm lượt nữa!');
     }
   }

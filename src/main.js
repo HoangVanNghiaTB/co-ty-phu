@@ -10,7 +10,7 @@ import * as screen from './ui/hud.js';
 import * as sound from './audio/sound.js';
 import { saveGame, loadGame, clearGame } from './storage.js';
 import { createTimeline, createClock, SKIP } from './game/timeline.js';
-import { PACE, TURN_MS } from './game/pace.js';
+import { PACE, TURN_MS, trackCoins } from './game/pace.js';
 import { setupFullscreen, GUIDE } from './fullscreen.js';
 import { playOnline, roomInLink } from './online.js';
 
@@ -103,8 +103,8 @@ const HUMAN = {
   pick: pickTile,
 };
 
-// tiếng trùng với lần trả tiền vừa rồi thì là chuyển tiền giữa hai người
-let paid = null;
+const coins = trackCoins(async () => {}); // ở đây chỉ cần biết ai trả ai; lúc nào tới nơi thì theo hình đang vẽ
+let sliding = Promise.resolve(); // xong khi mọi cọc xu đã trượt tới nơi
 const DUST = { build: '#FFC63D', buy: '#FFC63D', takeover: '#FF8585', festival: '#FF9CC2', windy: '#BFE8F5', dim: '#8C7F78', swap: '#7DDDF2' };
 
 /** Thẻ tự đóng sau `ms`, hoặc ngay khi được bấm. */
@@ -136,16 +136,13 @@ const ui = {
   move: (p, path) => world.moveToken(p.token, path, () => sound.play('hop')),
   fly(p, path, onReach) { sound.play('fly'); return world.flyToken(p.token, path, onReach); },
   money(p, amount) {
+    const wait = coins.move(p, amount);
     hud.money(p, amount);
-    if (amount < 0) {
-      paid = { p, amount };
-      setTimeout(() => { paid = null; }, 40);
-      sound.play('pay');
-    } else if (paid?.amount === -amount) {
-      hud.flyCoins(paid.p, p);
-      sound.play('coin', 0.45);
-    } else if (amount) sound.play('coin');
+    sliding = Promise.all([sliding, world.moveCash(p.token, amount, wait)]);
+    if (amount < 0) sound.play('pay');
+    else if (amount) sound.play('coin', (wait + 600) / 1000);
   },
+  settle: () => sliding,
   /** Âm thanh và bụi màu cho một sự kiện, `tile` có thể trống. */
   effect(name, tile) {
     sound.play(name, name === 'build' || name === 'buy' ? 0.2 : 0);
@@ -161,6 +158,7 @@ const ui = {
   },
   changed() {
     hud.update(game);
+    for (const p of game.players) world.setCash(p.token, p.cash);
     game.deeds.forEach((d, i) => {
       if (d && world.setTile(i, d.owner && { color: d.owner.color, inkText: d.owner.token === 3, houses: d.houses, blackout: d.dark > 0, festival: game.festivalAt(i), rent: game.rentOf(i) })) sound.play('collapse', 0.25);
     });
@@ -204,7 +202,7 @@ async function newGame() {
 
 /** Bày bàn cờ theo đúng trạng thái của `next`. `me` là chỗ ngồi của mình khi chơi online. */
 function present(next, me) {
-  game = next; botTime = null;
+  game = next; botTime = null; sliding = Promise.resolve();
   game.teams = isTeamGame(game); // chỉ để hiện tên đội
   for (const p of game.players) world.setCharacter(p.token, p.id);
   SEATS.forEach((_, i) => world.placeToken(i, 0));
@@ -212,6 +210,7 @@ function present(next, me) {
   world.showTokens(game.alive.map((p) => p.token));
   world.setTarget(null);
   world.returnCards();
+  world.clearCash();
   hud.start(game.players, game.teams, me);
   TILES.forEach((t, i) => { if (t.price) world.setTile(i, null, true); });
   ui.changed();

@@ -53,7 +53,6 @@ button.primary:active:not(:disabled) { transform: translateY(.16rem); box-shadow
 #sound button[aria-pressed="false"] { background: linear-gradient(to top right, transparent 46%, var(--red) 46% 54%, transparent 54%) var(--paper); }
 #sound button[aria-pressed="false"] svg { opacity: .35; }
 
-.coin { position: fixed; left: -.7rem; top: -.7rem; width: 1.4rem; height: 1.4rem; background: var(--gold); border: 2px solid var(--ink); border-radius: 50%; pointer-events: none; z-index: 2; }
 .confetti { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 3; }
 .confetti i { position: absolute; top: -1.2rem; width: .7rem; height: 1.1rem; animation: fall linear both; }
 @keyframes bounce { 40% { transform: translate(-50%, -50%) scale(1.05); } }

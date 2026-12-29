@@ -144,6 +144,7 @@ export async function playOnline(code, app) {
     if (name === 'state') { app.game = mirror(args[0]); app.ui.changed(); return; }
     if (name === 'ask') { showAsk(args[0]); return; }
     if (name === 'end') return finish(args[0]);
+    if (name === 'turn') return app.ui.settle().then(() => app.ui.turn(app.game.players[args[0]])); // máy vẽ chậm cũng đợi xu tới nơi
     if (PLAYER_FIRST.has(name)) args = [app.game.players[args[0]], ...args.slice(1)];
     return app.ui[name](...args);
   }

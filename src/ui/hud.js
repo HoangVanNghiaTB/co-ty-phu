@@ -409,20 +409,6 @@ export function createHud(seats) {
       f.addEventListener('animationend', () => f.remove());
       q(p, '.plate').append(f);
     },
-    /** Vài đồng xu bay từ bảng người trả sang bảng người nhận. */
-    flyCoins(from, to) {
-      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-      const center = (p) => { const r = q(p, '.plate').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
-      const [ax, ay] = center(from), [bx, by] = center(to);
-      const midX = (ax + bx) / 2 + (innerWidth / 2 - (ax + bx) / 2) * 0.35, midY = (ay + by) / 2 - innerHeight * 0.08;
-      for (let i = 0; i < 5; i++) {
-        const coin = document.createElement('span');
-        coin.className = 'coin';
-        document.body.append(coin);
-        const at = (x, y) => `translate(${x}px, ${y}px)`;
-        coin.animate([{ transform: at(ax, ay), opacity: 0 }, { opacity: 1, offset: 0.1 }, { transform: at(midX, midY), offset: 0.5 }, { opacity: 1, offset: 0.9 }, { transform: at(bx, by), opacity: 0 }], { duration: 650, delay: i * 70, easing: 'ease-in-out', fill: 'both' }).onfinish = () => coin.remove();
-      }
-    },
     /** Chờ người chơi tung xúc xắc ('roll') hoặc mở danh sách đất ('manage'). */
     waitForTurn(p) {
       const roll = $('roll'), manage = q(p, '.manage');
