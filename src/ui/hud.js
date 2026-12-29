@@ -1,6 +1,7 @@
 import { TILES, GROUPS, DESCRIPTIONS, LEVELS, SIDES, STATIONS, STATION_RENT, groupTiles } from '../data/board.js';
 import { KEEPSAKES } from '../data/cards.js';
 import { drawArt, C } from '../scene/art.js';
+import { paintFull, canShowFull } from '../fullscreen.js';
 
 const $ = (id) => document.getElementById(id);
 const tr = (n) => `${n.toLocaleString('vi-VN')} tr`;
@@ -25,10 +26,11 @@ export function dialog({ title, who, band, body, buttons, wide, dismiss, onOpen 
   const el = $('dialog');
   el.className = wide ? 'wide' : '';
   el.style.setProperty('--band', band ?? C.red);
-  el.innerHTML = `<header><h2 id="dialog-title">${title}</h2>${who ? `<span class="who">${who}</span>` : ''}<button class="clock" aria-label="Tạm dừng" hidden></button></header>
+  el.innerHTML = `<header><h2 id="dialog-title">${title}</h2>${who ? `<span class="who">${who}</span>` : ''}<span class="clock" hidden></span><button class="full" hidden></button><button class="pause" aria-label="Tạm dừng" hidden></button></header>
     <div class="body">${body}</div>
     <footer>${buttons.map(([value, text, primary, off]) => `<button data-value="${value}" class="${primary ? 'primary' : ''}" ${off ? 'disabled' : ''}>${text}</button>`).join('')}</footer>`;
   paint(el);
+  paintFull();
   $('overlay').hidden = false;
   return new Promise((resolve) => {
     const finish = (value) => {
@@ -74,10 +76,13 @@ export function openPause({ title, text, buttons }) {
 }
 export function closePause() { $('pause').hidden = true; $('pause').onclick = null; }
 
-/** Nút tạm dừng kèm số giây còn lại (null là không đếm); `on` là có đang trong ván không. */
+/** Số giây còn lại trên đầu hộp thoại (null là không đếm) và nút tạm dừng; `on` là có đang trong ván không. */
 export function showClock(on, seconds) {
+  for (const b of document.querySelectorAll('.pause')) b.hidden = !on;
+  // chưa vào ván thì hộp thoại che mất nút ngoài, nên có thêm một nút ngay trên đầu hộp
+  for (const b of document.querySelectorAll('#dialog .full')) b.hidden = on || !canShowFull;
   for (const b of document.querySelectorAll('.clock')) {
-    b.hidden = !on;
+    b.hidden = !on || seconds == null;
     b.textContent = seconds ?? '';
     b.classList.toggle('hurry', seconds != null && seconds <= 10);
   }
@@ -169,10 +174,10 @@ export function showRanking(ranking, game, next = 'Chơi ván mới') {
 /** Pháo giấy màu tranh Đông Hồ khi có người thắng. */
 export function confetti() {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const colors = [C.red, C.gold, C.green, '#2B4C6F', '#CF7A96'];
+  const colors = ['#FF8585', '#FFCF62', '#7DD66B', '#7DDDF2', '#C5A1FF'];
   const box = document.createElement('div');
   box.className = 'confetti';
-  box.innerHTML = Array.from({ length: 70 }, (_, i) => `<i style="left:${Math.random() * 100}%;background:${colors[i % 5]};--sway:${(Math.random() - 0.5) * 12}rem;--turn:${600 + Math.random() * 900}deg;animation-duration:${2.6 + Math.random() * 2}s;animation-delay:${Math.random() * 1.6}s"></i>`).join('');
+  box.innerHTML = Array.from({ length: 70 }, (_, i) => `<i class="${i % 4 ? '' : 'star'}" style="left:${Math.random() * 100}%;background:${colors[i % 5]};--sway:${(Math.random() - 0.5) * 12}rem;--turn:${600 + Math.random() * 900}deg;animation-duration:${2.6 + Math.random() * 2}s;animation-delay:${Math.random() * 1.6}s"></i>`).join('');
   document.body.append(box);
   setTimeout(() => box.remove(), 6500);
 }
@@ -275,7 +280,7 @@ export function createHud(seats) {
     const el = document.createElement('div');
     el.className = 'seat'; el.dataset.seat = i; el.hidden = true;
     el.style.setProperty('--player', s.color);
-    el.innerHTML = `<div class="plate">${picture(s.id)}<div><b></b><strong></strong><br><small></small></div><i></i></div><div class="bubble" role="status"></div><button class="manage" hidden>Đất của mình</button>`;
+    el.innerHTML = `<div class="plate">${picture(s.id)}<div><b></b><strong></strong><br><small></small></div><i></i><svg class="time" aria-hidden="true">${['track', 'glow', 'line', 'head'].map((c) => `<rect class="${c}" pathLength="100"/>`).join('')}</svg></div><div class="bubble" role="status"></div><button class="manage" hidden>Đất của mình</button>`;
     el.querySelector('b').textContent = s.name;
     paint(el);
     $('seats').append(el);
@@ -303,7 +308,14 @@ export function createHud(seats) {
     },
     /** Đánh dấu người đang mất mạng. */
     setOffline(tokens) { views.forEach((v, i) => v.classList.toggle('offline', tokens.includes(i))); },
-    setActive(p) { views.forEach((v, i) => { v.classList.toggle('active', i === p.token); v.querySelector('.bubble').textContent = ''; }); },
+    setActive(p) { views.forEach((v, i) => { v.classList.toggle('active', i === p.token); v.classList.toggle('timed', i === p.token); v.classList.remove('hurry'); v.style.setProperty('--left', 100); v.querySelector('.bubble').textContent = ''; }); },
+    /** Đường sáng quanh bảng tên người đang đi: `part` là phần thời gian còn lại (0-1). Quân đang chạy thì đường đứng yên. */
+    setTime(part, hurry) {
+      const v = views.find((x) => x.classList.contains('active'));
+      if (!v) return;
+      v.classList.add('timed'); v.classList.toggle('hurry', hurry);
+      v.style.setProperty('--left', Math.max(0, Math.min(1, part)) * 100);
+    },
     say(p, text) { q(p, '.bubble').textContent = text; },
     money(p, amount) {
       if (!amount) return;

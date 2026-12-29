@@ -11,6 +11,7 @@ import * as sound from './audio/sound.js';
 import { saveGame, loadGame, clearGame } from './storage.js';
 import { createTimeline, createClock, SKIP } from './game/timeline.js';
 import { PACE, TURN_MS } from './game/pace.js';
+import { setupFullscreen, GUIDE } from './fullscreen.js';
 import { playOnline, roomInLink } from './online.js';
 
 const timeline = createTimeline();
@@ -88,7 +89,7 @@ const HUMAN = {
 
 // tiếng trùng với lần trả tiền vừa rồi thì là chuyển tiền giữa hai người
 let paid = null;
-const DUST = { build: '#E9D09A', buy: '#E0A526', takeover: '#E0A526', festival: '#E0A526', windy: '#D8CBB0', dim: '#5E564B', swap: '#7FB0C0' };
+const DUST = { build: '#FFC63D', buy: '#FFC63D', takeover: '#FF8585', festival: '#FF9CC2', windy: '#BFE8F5', dim: '#8C7F78', swap: '#7DDDF2' };
 
 /** Thẻ tự đóng sau `ms`, hoặc ngay khi được bấm. */
 async function fleeting(shown, ms) {
@@ -101,7 +102,7 @@ async function fleeting(shown, ms) {
 const ui = {
   current: null,
   turn(p) {
-    ui.current = p;
+    ui.current = p; botTime?.cancel(); botTime = null;
     world.setActive(p.token); hud.setActive(p);
     if (!online) { clock.reset(); saveGame(game); }
     if (online ? online.isMe(p) : p.kind === 'human') sound.play('turn');
@@ -185,7 +186,7 @@ async function newGame() {
 
 /** Bày bàn cờ theo đúng trạng thái của `next`. `me` là chỗ ngồi của mình khi chơi online. */
 function present(next, me) {
-  game = next;
+  game = next; botTime = null;
   game.teams = isTeamGame(game); // chỉ để hiện tên đội
   PLAYERS.forEach((_, i) => world.placeToken(i, 0));
   for (const p of game.players) world.placeToken(p.token, p.position);
@@ -200,6 +201,7 @@ function present(next, me) {
 function celebrate(ranking, next) {
   playing = false;
   sound.play('win');
+  world.cheer(ranking.filter((p) => p.team === ranking[0].team && !p.out).map((p) => p.token));
   screen.confetti();
   return screen.showRanking(ranking, game, next);
 }
@@ -218,15 +220,32 @@ async function pauseLocal() {
   if (choice === 'quit') location.assign(location.pathname); // ván đã tự lưu ở đầu lượt
   else freeze(false);
 }
-document.addEventListener('click', (e) => { if (e.target.closest('.clock')) { if (online) online.pressPause(); else pauseLocal(); } });
+document.addEventListener('click', (e) => { if (e.target.closest('.pause')) { if (online) online.pressPause(); else pauseLocal(); } });
+setupFullscreen(async () => {
+  const hold = playing && !online && !timeline.paused; // đọc hướng dẫn thì không mất giờ
+  if (hold) freeze(true);
+  await screen.openPause(GUIDE);
+  if (hold) freeze(false);
+});
 // chuyển sang ứng dụng khác thì tự dừng, kẻo mất lượt oan
 document.addEventListener('visibilitychange', () => { if (document.hidden && playing && !online) pauseLocal(); });
+
+// máy không bị giới hạn giờ, nhưng đường sáng quanh tên vẫn chạy suốt lượt như mọi người (không xuống tới mức báo động)
+let botTime = null;
+const isBot = (p) => p.kind !== 'human' || online?.isAway(p);
+function botLeft() {
+  if (!playing || !ui.current || !isBot(ui.current)) return null;
+  botTime ??= timeline.timer(TURN_MS, () => {});
+  return Math.max(TURN_MS * 0.36, botTime.left);
+}
 
 let beeped = null;
 setInterval(() => {
   const shown = online ? countdown : clock.running ? { left: clock.left, mine: true } : null;
   const seconds = shown && Math.ceil(shown.left / 1000);
   screen.showClock(playing, seconds);
+  const left = shown?.left ?? botLeft();
+  if (left != null) hud.setTime(left / TURN_MS, left <= 10_000);
   if (shown?.mine && seconds > 0 && seconds <= 5 && seconds !== beeped && !timeline.paused) sound.play('tap');
   beeped = seconds;
 }, 200);

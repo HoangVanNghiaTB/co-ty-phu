@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createBoard, toTexture } from './boardView.js';
-import { bake, createPagoda, createPond, createBamboo, createLantern, createToken, createMarker, add, mat } from './models.js';
+import { bake, createPagoda, createPond, createBamboo, createLantern, createKoi, createClouds, add, mat } from './models.js';
+import { createToken, createMarker, keepBright } from './tokens.js';
 import { createDice } from './dice.js';
 import { PACE } from '../game/pace.js';
 import { slotPosition, onTile, fromView, HALF, TILE_H } from './layout.js';
@@ -15,8 +16,8 @@ function brickTexture() {
   const el = document.createElement('canvas');
   el.width = el.height = 256;
   const ctx = el.getContext('2d');
-  ctx.fillStyle = '#B9D9B4'; ctx.fillRect(0, 0, 256, 256);
-  ['#CFE6C2', '#C8E1BB', '#CBE3BE', '#D3E9C7'].forEach((c, i) => {
+  ctx.fillStyle = '#5C8259'; ctx.fillRect(0, 0, 256, 256);
+  ['#688F63', '#648B60', '#668D61', '#6B9266'].forEach((c, i) => {
     ctx.fillStyle = c; ctx.fillRect((i % 2) * 128 + 3, (i >> 1) * 128 + 3, 122, 122);
   });
   const t = toTexture(el);
@@ -32,15 +33,18 @@ export function createWorld(container, players) {
   container.append(renderer.domElement);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#8FCFCB');
+  scene.background = new THREE.Color('#4F7F8C');
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 80);
   const eye = fromView(0, Math.cos(ELEVATION) * 35);
   camera.position.set(eye.x, Math.sin(ELEVATION) * 35, eye.z);
   camera.lookAt(0, 0, 0);
 
-  scene.add(new THREE.HemisphereLight('#FFFFFF', '#E9DCC4', 2.0));
-  const sun = new THREE.DirectionalLight('#FFF3DC', 1.8);
+  const sky = new THREE.HemisphereLight('#FFFFFF', '#FFE9CF', 2.15);
+  scene.add(sky);
+  const sun = new THREE.DirectionalLight('#FFF1D6', 1.65);
   sun.position.set(-4, 14, 9);
+  sun.shadow.intensity = 0.62; // bóng dịu
+  sun.shadow.radius = 3;
   sun.castShadow = true;
   sun.shadow.mapSize.setScalar(touch ? 1024 : 2048);
   Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 40 });
@@ -51,7 +55,8 @@ export function createWorld(container, players) {
     const m = add(scene, new THREE.CircleGeometry(radius, 48), material, 0, y, 0, -Math.PI / 2);
     m.castShadow = false;
   };
-  ground(40, mat('#8FCFCB'), -0.46);
+  const water = new THREE.MeshBasicMaterial({ color: '#4F7F8C' });
+  ground(40, water, -0.46);
   ground(9.2, new THREE.MeshStandardMaterial({ map: brickTexture(), roughness: 0.95 }), -0.43);
 
   const board = createBoard();
@@ -60,17 +65,28 @@ export function createWorld(container, players) {
   const pagoda = createPagoda();
   garden.add(createPond(), pagoda);
   pagoda.rotation.y = Math.PI / 4 - 0.95; // cầu thang chếch sang bên, để lộ cây cột
-  const middle = bake(garden);
+  const middle = bake(garden, false);
   middle.position.y = TILE_H; middle.scale.setScalar(0.66);
   const far = fromView(0, -0.55); middle.position.x = far.x; middle.position.z = far.z;
   scene.add(middle);
+  const koi = ['#FF8A3D', '#F0584A', '#FFC63D'].map((c) => { const k = createKoi(c); middle.add(k); return k; });
+  const ripples = [0, 1].map(() => {
+    const m = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, depthWrite: false }));
+    m.position.y = 0.1; middle.add(m);
+    return m;
+  });
+  const clouds = createClouds([[-9.4, -4.6, 0.75], [9.2, -4.4, 0.85], [-10.4, 4.4, 0.9], [10.6, 4.2, 0.75]].map(([r, n, s]) => { const p = fromView(r, n); return [p.x, p.z, s]; }));
+  scene.add(clouds);
 
   // cảnh vật chỉ đặt ngoài hình thoi, nên không bao giờ che bàn cờ
   const bamboo = createBamboo([[-9.6, 1.6], [-11.4, -1.4], [9.8, 1.4], [11.6, -1.6], [-7.4, -7.2], [7.6, -7.4], [-10.6, 6.4], [10.8, 6.6], [-4.4, -10.6], [4.6, -10.8]]
     .map(([r, n]) => { const p = fromView(r, n); return [p.x, p.z]; }));
+  bamboo.traverse((m) => { m.castShadow = false; }); // bóng của tre tốn nhất mà ở tận ngoài rìa
   bamboo.position.y = -0.46; scene.add(bamboo);
-  for (const [r, n, c, turn] of [[-5.6, -4.6, '#C23A2E', 0.8], [5.6, -4.6, '#E0A526', 0.8]]) {
-    const l = bake(createLantern(c));
+  const lamps = [];
+  for (const [r, n, c, turn] of [[-5.6, -4.6, '#F0584A', 0.8], [5.6, -4.6, '#FFC63D', 0.8]]) {
+    const l = createLantern(c);
+    lamps.push(l.userData.lamp);
     const p = fromView(r, n);
     l.position.set(p.x, -0.45, p.z); l.rotation.y = turn; l.scale.setScalar(0.7);
     scene.add(l);
@@ -115,12 +131,24 @@ export function createWorld(container, players) {
     const { x, z } = spot(slot);
     tokens[slot].position.set(x, TILE_H, z);
     settle(slot);
-    tokens[slot].rotation.y = -Math.PI / 2;
+    tokens[slot].rotation.y = FRONT;
+    tokens[slot].userData.walk(false);
     tokens[slot].scale.setScalar(sizeOf(slot));
   }
 
   // ---- chuyển động ----
   const sizeOf = (slot) => (slot === active ? 1.2 : 0.95); // người đang đi to hơn hẳn
+  const FRONT = Math.PI / 4; // quay mặt về phía người xem
+  /** Tới nơi: quay mặt ra, nhún nhảy một cái cho vui. Không ai phải chờ. */
+  function arrive(slot) {
+    const { figure, walk } = tokens[slot].userData, g = tokens[slot], id = slides[slot];
+    walk(false);
+    const from = g.rotation.y, turn = angleDelta(from, FRONT);
+    animate(0.42, (t) => {
+      if (slides[slot] === id) g.rotation.y = from + turn * smooth(t);
+      figure.position.y = Math.sin(t * Math.PI) * 0.16;
+    });
+  }
   const running = new Set();
   function animate(duration, step) {
     return new Promise((resolve) => running.add({ time: 0, duration, step, resolve }));
@@ -149,6 +177,8 @@ export function createWorld(container, players) {
     const points = [g.position.clone().setY(TILE_H), ...path.map((i) => { const { x, z } = slotPosition(i); return new THREE.Vector3(x, TILE_H, z); })];
     standing[slot] = path.at(-1);
     points[path.length].copy(spot(slot)).setY(TILE_H);
+    highlight([path.at(-1)]); board.setTarget(path.at(-1)); // chỉ nơi sắp đáp xuống là sáng
+    g.userData.walk(true);
     await animate(PACE.fly(path.length) / 1000, (t) => {
       const at = smooth(t) * path.length;
       const k = Math.min(Math.floor(at), path.length - 1);
@@ -159,7 +189,9 @@ export function createWorld(container, players) {
       g.rotation.y += angleDelta(g.rotation.y, Math.atan2(b.x - a.x, b.z - a.z)) * 0.25;
     });
     g.position.copy(points.at(-1));
+    highlight([]); board.setTarget(null);
     settle(slot);
+    arrive(slot);
   }
 
   function setTile(index, state) {
@@ -171,13 +203,14 @@ export function createWorld(container, players) {
   }
 
   /** Nắm giấy màu bung lên từ công trình ở ô `index`. */
-  const scrap = new THREE.BoxGeometry(0.11, 0.11, 0.11);
-  function burst(index, color) {
-    const at = onTile(index, 0, -0.53);
-    const material = new THREE.MeshBasicMaterial({ color });
-    const bits = Array.from({ length: 12 }, (_, i) => {
+  const star = new THREE.Shape(Array.from({ length: 10 }, (_, i) => new THREE.Vector2(Math.sin((i * Math.PI) / 5), Math.cos((i * Math.PI) / 5)).multiplyScalar(i % 2 ? 0.05 : 0.11)));
+  const scrap = new THREE.ShapeGeometry(star);
+  const burst = (index, color) => sparkle(onTile(index, 0, -0.53), color, 12);
+  function sparkle(at, color, count) {
+    const material = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide });
+    const bits = Array.from({ length: count }, (_, i) => {
       const m = new THREE.Mesh(scrap, material);
-      const a = (i / 12) * Math.PI * 2, far = 0.45 + Math.random() * 0.45;
+      const a = (i / count) * Math.PI * 2, far = 0.45 + Math.random() * 0.45;
       m.userData = { x: Math.cos(a) * far, z: Math.sin(a) * far, up: 0.7 + Math.random() * 0.8 };
       scene.add(m);
       return m;
@@ -186,7 +219,7 @@ export function createWorld(container, players) {
       for (const m of bits) {
         const { x, z, up } = m.userData, out = 1 - (1 - t) ** 2;
         m.position.set(at.x + x * out, TILE_H + 0.2 + Math.sin(t * Math.PI) * up, at.z + z * out);
-        m.rotation.set(t * 7, t * 5, 0);
+        m.rotation.set(-0.5, FRONT, t * 6);
         m.scale.setScalar(Math.max(0.01, 1 - t * t));
       }
     }).then(() => { bits.forEach((m) => scene.remove(m)); material.dispose(); });
@@ -195,10 +228,11 @@ export function createWorld(container, players) {
   // ---- khung hình: bàn cờ luôn vừa khít màn hình, camera không đổi góc ----
   const top = REACH * Math.sin(ELEVATION) + 0.95;
   const bottom = REACH * Math.sin(ELEVATION) + 0.5;
+  let sharpness = 2.5;
   function resize() {
     const w = container.clientWidth, h = container.clientHeight;
     if (!w || !h) return;
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2.5));
+    renderer.setPixelRatio(Math.min(devicePixelRatio, sharpness));
     renderer.setSize(w, h);
     const aspect = w / h;
     const height = Math.max(top + bottom, (REACH * 2 + 0.3) / aspect);
@@ -213,6 +247,22 @@ export function createWorld(container, players) {
   new ResizeObserver(resize).observe(container);
   resize();
 
+  // ---- chọn ô hoặc đang bay: cả cảnh tối đi, chỉ các ô cần nhìn còn sáng ----
+  const DARK = 0.3;
+  let light = 1, wanted = 1;
+  function highlight(indices) {
+    wanted = indices.length ? DARK : 1;
+    if (indices.length) { board.highlight(indices); board.setLight(light); } // khi sáng lại thì giữ các ô cũ tới lúc xong
+  }
+  function dimming(dt) {
+    if (light === wanted) return;
+    light = wanted < light ? Math.max(wanted, light - dt * 2.8) : Math.min(wanted, light + dt * 2.8);
+    sky.intensity = 2.15 * light; sun.intensity = 1.65 * light;
+    water.color.set('#4F7F8C').multiplyScalar(light); scene.background.copy(water.color);
+    board.setLight(light); keepBright(light);
+    if (light === 1) board.highlight([]);
+  }
+
   // ---- chạm vào ô ----
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
@@ -224,13 +274,38 @@ export function createWorld(container, players) {
     api.onPick(raycaster.intersectObjects(board.tiles, false)[0]?.object.userData.index ?? null);
   });
 
+  // ---- khung cảnh chuyển động nhẹ, tự bớt trên máy yếu ----
+  let calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let slow = 0, seen = 0, cuts = 0, life = 0;
+  function scenery(seconds) {
+    bamboo.userData.sway(seconds);
+    clouds.userData.move(seconds);
+    lamps.forEach((l, i) => { l.rotation.z = Math.sin(seconds * 1.1 + i * 2) * 0.07; });
+    koi.forEach((k, i) => {
+      const a = -seconds * (0.16 + i * 0.03) + i * 2.1, r = 1.2 + i * 0.27;
+      k.position.set(Math.cos(a) * r, 0.13, Math.sin(a) * r); k.rotation.y = -a + Math.PI;
+    });
+    ripples.forEach((m, i) => { const t = (seconds * 0.16 + i * 0.5) % 1; m.scale.setScalar(0.5 + t * 1.45); m.material.opacity = 0.4 * Math.sin(t * Math.PI); });
+    board.turnWheel(seconds * 0.22);
+  }
+  scenery(0);
+  /** Đo lúc đang có chuyển động: chậm kéo dài thì bỏ cảnh động trước, rồi giảm độ nét. */
+  function watchSpeed(gap) {
+    if (cuts > 1 || gap > 0.2) return;
+    seen++; if (gap > 0.024) slow++;
+    if (seen < 150) return;
+    if (slow > 90) { if (!cuts++) calm = true; else { renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); sharpness = 1.5; } }
+    seen = slow = 0;
+  }
+
   const timer = new THREE.Timer();
   let frame = 0;
   renderer.setAnimationLoop((now) => {
     // đứng yên thì vẽ nửa số khung hình cho đỡ tốn pin
     if (!running.size && frame++ % 2) return;
     timer.update(now);
-    const dt = Math.min(timer.getDelta(), 0.05) * (api.frozen ? 0 : api.timeScale);
+    const gap = timer.getDelta(), dt = Math.min(gap, 0.05) * (api.frozen ? 0 : api.timeScale);
+    if (running.size && !document.hidden) watchSpeed(gap);
     if (running.size) renderer.shadowMap.needsUpdate = true;
     for (const a of [...running]) {
       a.time += dt;
@@ -239,8 +314,12 @@ export function createWorld(container, players) {
       if (t === 1) { running.delete(a); a.resolve(); }
     }
     const p = tokens[active].position;
-    marker.position.set(p.x, p.y + 1.3 + Math.sin(now / 260) * 0.07, p.z);
+    marker.position.set(p.x, p.y + 1.28 + tokens[active].userData.figure.position.y + Math.sin(now / 260) * 0.07, p.z);
     marker.rotation.y = now / 700;
+    life += Math.min(gap, 0.05) * (api.frozen ? 0 : 1);
+    tokens.forEach((t, i) => { if (t.visible) t.userData.pose(life, dt, i === active); });
+    dimming(Math.min(gap, 0.05));
+    if (!calm) scenery(life);
     board.animate(now / 1000);
     renderer.render(scene, camera);
   });
@@ -249,18 +328,28 @@ export function createWorld(container, players) {
     camera, renderer, tokens, dice: dice.dice, setTile, placeToken,
     burst,
     /** Bỏ mọi chuyển động đang dở, trước khi đặt lại cả ván. */
-    halt() { running.clear(); },
-    rollDice: (values) => dice.roll(values, animate),
+    halt() { running.clear(); highlight([]); board.setTarget(null); },
+    async rollDice(values) {
+      await dice.roll(values, animate);
+      const [a, b] = dice.dice.map((d) => d.position);
+      sparkle({ x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 }, '#FFC63D', 9);
+    },
+    /** Người thắng nhảy mừng. */
+    cheer(slots) {
+      for (const s of slots) animate(3.2, (t) => { tokens[s].userData.figure.position.y = Math.abs(Math.sin(t * Math.PI * 7)) * 0.4 * (1 - t * 0.4); tokens[s].userData.figure.rotation.y = smooth(t) * Math.PI * 4; }).then(() => { tokens[s].userData.figure.rotation.y = 0; });
+    },
     async moveToken(slot, path, onStep) {
       leave(slot);
+      tokens[slot].userData.walk(true);
       for (const [i, index] of path.entries()) {
         if (i === path.length - 1) { standing[slot] = index; settle(slot); } // nhường chỗ trước khi quân đáp xuống
-        await hop(slot, standing[slot] == null ? slotPosition(index) : spot(slot), PACE.hop / 1000, 0.5);
+        await hop(slot, standing[slot] == null ? slotPosition(index) : spot(slot), PACE.hop / 1000, tokens[slot].userData.hop);
         onStep?.(index);
       }
+      arrive(slot);
     },
     flyToken: fly,
-    highlight: board.highlight,
+    highlight,
     setTarget: board.setTarget,
     setActive(slot) {
       active = slot;

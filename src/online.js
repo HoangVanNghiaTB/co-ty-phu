@@ -255,7 +255,7 @@ export async function playOnline(code, app) {
       setTimeout(connect, Math.min(4000, 400 * tries));
     };
   }
-  app.online = { isMe: (p) => p.token === room.you, pressPause };
+  app.online = { isMe: (p) => p.token === room.you, isAway: (p) => room.seats[p.token].kind === 'human' && !room.seats[p.token].online, pressPause };
   document.addEventListener('visibilitychange', () => { if (!document.hidden) send({ t: 'sync' }); });
   setInterval(() => send({ t: 'hi' }), 60_000); // để máy chủ miễn phí không ngủ giữa ván
   showNet('Đang vào phòng…');

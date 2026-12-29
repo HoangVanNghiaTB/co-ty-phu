@@ -1,7 +1,8 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-export const mat = (color, extra) => new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 0.8, ...extra });
+export const mat = (color, extra) => new THREE.MeshStandardMaterial({ color, roughness: 0.7, ...extra });
 
 export function add(parent, geometry, material, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
   const m = new THREE.Mesh(geometry, material);
@@ -11,15 +12,19 @@ export function add(parent, geometry, material, x = 0, y = 0, z = 0, rx = 0, ry 
   return m;
 }
 
-const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
-const cyl = (a, b, h, n = 12) => new THREE.CylinderGeometry(a, b, h, n);
-const lathe = (points, n) => new THREE.LatheGeometry(points.map((p) => new THREE.Vector2(...p)), n);
+/** Khối hộp; đủ to thì bo góc như đồ chơi. `r` là độ bo muốn có. */
+export const box = (w, h, d, r) => {
+  const min = Math.min(w, h, d);
+  return r || (min >= 0.1 && Math.max(w, h, d) >= 0.2) ? new RoundedBoxGeometry(w, h, d, r ? 2 : 1, r ?? Math.min(0.04, min * 0.25)) : new THREE.BoxGeometry(w, h, d);
+};
+export const cyl = (a, b, h, n = 12) => new THREE.CylinderGeometry(a, b, h, n);
+export const lathe = (points, n) => new THREE.LatheGeometry(points.map((p) => new THREE.Vector2(...p)), n);
 
 // Một vật liệu chung cho mọi mô hình: màu nằm trong từng đỉnh.
-const SHARED = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.8, side: THREE.DoubleSide });
+export const SHARED = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.65, side: THREE.DoubleSide });
 
 // Viền mực như tranh khắc gỗ: vẽ thêm mặt sau của vật, phình ra một chút, nên vật nào cũng tách khỏi nền.
-function hull(color, width, extra) {
+export function hull(color, width, extra) {
   const material = new THREE.MeshBasicMaterial({ color, side: THREE.BackSide, ...extra });
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
@@ -29,12 +34,7 @@ function hull(color, width, extra) {
   material.customProgramCacheKey = () => `hull${width}`;
   return material;
 }
-const OUTLINE = hull('#2A2522', 0.024);
-
-// Quân cờ vẽ sau cùng (nhóm trong suốt) để không bị nhà cửa che.
-const TOKEN_BODY = SHARED.clone();
-Object.assign(TOKEN_BODY, { transparent: true, forceSinglePass: true });
-const TOKEN_INK = hull('#2A2522', 0.024, { transparent: true });
+const OUTLINE = hull('#4A3428', 0.018);
 
 /** Hướng phình ở mỗi đỉnh: trung bình các mặt cùng chung điểm đó, để viền liền ở góc cạnh. */
 function addSwell(g) {
@@ -62,8 +62,8 @@ export function outline(mesh) {
   return mesh;
 }
 
-/** Gộp cả nhóm thành một mesh duy nhất, để điện thoại chỉ tốn một lượt vẽ. */
-export function bake(group) {
+/** Gộp cả nhóm thành một mesh duy nhất, để điện thoại chỉ tốn một lượt vẽ. `shade`: tô sẵn bóng tối dần xuống chân. */
+export function bake(group, shade = true) {
   group.updateMatrixWorld(true);
   const inverse = group.matrixWorld.clone().invert();
   const parts = [];
@@ -75,7 +75,11 @@ export function bake(group) {
     const n = g.attributes.position.count;
     const { r, g: green, b } = m.material.color;
     const colors = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) colors.set([r, green, b], i * 3);
+    const { position, normal } = g.attributes;
+    for (let i = 0; i < n; i++) {
+      const k = shade ? (0.74 + 0.26 * Math.min(1, position.getY(i) / 0.3)) * (normal.getY(i) < -0.4 ? 0.82 : 1) : 1;
+      colors.set([r * k, green * k, b * k], i * 3);
+    }
     g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     g.clearGroups();
     addSwell(g);
@@ -106,11 +110,11 @@ export function curvedRoof(half, height, lift) {
 export function createPagoda() {
   const g = new THREE.Group();
   const wood = mat('#A65A30'), red = mat('#D93A2B'), stone = mat('#E4DDCB');
-  const tile = mat('#E0492F', { side: THREE.DoubleSide }), gold = mat('#F5B31F');
+  const tile = mat('#F2653F', { side: THREE.DoubleSide }), gold = mat('#F5B31F');
   const FLOOR = 1.32; // sàn cao để thấy rõ cây cột
   add(g, cyl(0.4, 0.46, 0.14, 16), stone, 0, 0.12);
-  add(g, cyl(0.25, 0.28, FLOOR, 16), stone, 0, FLOOR / 2);
-  add(g, cyl(0.3, 0.26, 0.08, 16), stone, 0, FLOOR - 0.32);
+  add(g, cyl(0.29, 0.34, FLOOR, 20), stone, 0, FLOOR / 2);
+  add(g, cyl(0.35, 0.3, 0.08, 20), stone, 0, FLOOR - 0.32);
   // tám thanh chống xòe ra như cánh sen
   for (let i = 0; i < 8; i++) {
     const a = (i * Math.PI) / 4 + Math.PI / 8;
@@ -119,7 +123,7 @@ export function createPagoda() {
   }
   add(g, box(1.36, 0.1, 1.36), wood, 0, FLOOR);
   add(g, box(1.42, 0.03, 1.42), gold, 0, FLOOR - 0.04);
-  add(g, box(0.86, 0.52, 0.86), mat('#EFB45E'), 0, FLOOR + 0.3);
+  add(g, box(0.86, 0.52, 0.86), mat('#FFD27A'), 0, FLOOR + 0.3);
   add(g, box(0.3, 0.4, 0.02), red, 0, FLOOR + 0.25, 0.44);
   for (const s of [-1, 1]) for (const z of [-0.2, 0.2]) add(g, box(0.02, 0.24, 0.22), wood, s * 0.44, FLOOR + 0.32, z);
   for (const x of [-0.58, 0.58]) for (const z of [-0.58, 0.58]) add(g, cyl(0.04, 0.04, 0.56, 8), red, x, FLOOR + 0.3, z);
@@ -142,10 +146,10 @@ export function createPagoda() {
 export function createPond() {
   const g = new THREE.Group();
   add(g, lathe([[1.98, 0], [2, 0.2], [2.2, 0.2], [2.25, 0]], 40), mat('#D2CBBB', { side: THREE.DoubleSide }));
-  const water = add(g, new THREE.CircleGeometry(1.99, 40), new THREE.MeshStandardMaterial({ color: '#38AEB8', roughness: 0.2, metalness: 0.1 }), 0, 0.09, 0, -Math.PI / 2);
+  const water = add(g, new THREE.CircleGeometry(1.99, 40), new THREE.MeshStandardMaterial({ color: '#58D0DC', roughness: 0.35 }), 0, 0.09, 0, -Math.PI / 2);
   water.castShadow = false;
-  const leaf = mat('#5DB04F', { side: THREE.DoubleSide }), pink = mat('#FF8FB3', { side: THREE.DoubleSide }), gold = mat('#E0A526');
-  const petal = new THREE.ConeGeometry(0.055, 0.2, 4);
+  const leaf = mat('#6CC95A', { side: THREE.DoubleSide }), pink = mat('#FF9CC2', { side: THREE.DoubleSide }), gold = mat('#E0A526');
+  const petal = new THREE.SphereGeometry(0.075, 8, 6); petal.scale(0.75, 1.5, 0.45);
   for (let i = 0; i < 26; i++) {
     const a = i * 2.4, r = 1.02 + ((i * 7) % 10) * 0.085;
     const x = Math.sin(a) * r, z = Math.cos(a) * r;
@@ -153,7 +157,7 @@ export function createPond() {
     const s = 0.13 + (i % 4) * 0.025;
     add(g, new THREE.CircleGeometry(s, 9, 0.3, 5.8), leaf, x, 0.105 + (i % 3) * 0.006, z, -Math.PI / 2, 0, a).castShadow = false;
     if (i % 3 === 0) {
-      const f = new THREE.Group(); f.position.set(x, 0.14, z); g.add(f);
+      const f = new THREE.Group(); f.position.set(x, 0.14, z); f.scale.setScalar(1.25); g.add(f);
       for (let k = 0; k < 7; k++) {
         const b = (k / 7) * Math.PI * 2;
         const m = add(f, petal, pink, Math.cos(b) * 0.07, 0.07, Math.sin(b) * 0.07);
@@ -165,84 +169,50 @@ export function createPond() {
   return g;
 }
 
-/** Bốn quân cờ, mặt trước hướng về +z. */
-const TOKENS = {
-  nonla(g, color) {
-    add(g, lathe([[0.19, 0], [0.13, 0.22], [0.08, 0.36], [0, 0.38]], 10), mat(color), 0, 0.06);
-    add(g, new THREE.SphereGeometry(0.095, 10, 8), mat('#E8B98C'), 0, 0.5);
-    add(g, new THREE.SphereGeometry(0.1, 10, 8), mat('#2A2522'), 0, 0.51, -0.025);
-    add(g, new THREE.ConeGeometry(0.25, 0.2, 18), mat('#EBD49B', { side: THREE.DoubleSide }), 0, 0.65);
-    for (const [r, y] of [[0.245, 0.555], [0.165, 0.62], [0.085, 0.685]]) add(g, new THREE.TorusGeometry(r, 0.008, 5, 18), mat('#B98F4B'), 0, y, 0, Math.PI / 2);
-  },
-  xichlo(g, color) {
-    const ink = mat('#2A2522'), metal = mat('#C9C2B4'), body = mat(color);
-    const wheel = (x, z) => { add(g, new THREE.TorusGeometry(0.105, 0.02, 6, 16), ink, x, 0.17, z, 0, Math.PI / 2); add(g, cyl(0.02, 0.02, 0.05, 8), metal, x, 0.17, z, 0, 0, Math.PI / 2); };
-    wheel(-0.17, 0.12); wheel(0.17, 0.12); wheel(0, -0.24);
-    add(g, box(0.28, 0.06, 0.24), body, 0, 0.24, 0.13);
-    add(g, box(0.28, 0.2, 0.05), body, 0, 0.35, 0.02, -0.15);
-    add(g, box(0.24, 0.05, 0.18), mat('#E0A526'), 0, 0.29, 0.14);
-    for (const x of [-0.14, 0.14]) add(g, box(0.03, 0.1, 0.22), body, x, 0.31, 0.13);
-    add(g, cyl(0.19, 0.19, 0.3, 10), body, 0, 0.46, 0.06, 0, 0, Math.PI / 2).scale.set(0.35, 1, 1);
-    add(g, box(0.03, 0.03, 0.34), metal, 0, 0.24, -0.1, 0.2);
-    add(g, cyl(0.015, 0.015, 0.2, 6), metal, 0, 0.34, -0.2);
-    add(g, box(0.09, 0.04, 0.12), ink, 0, 0.45, -0.21);
-  },
-  trau(g) {
-    const hide = mat('#7D7690'), horn = mat('#E9DDBF');
-    const body = add(g, new THREE.SphereGeometry(0.17, 10, 8), hide, 0, 0.31, -0.04); body.scale.set(0.9, 0.9, 1.45);
-    for (const x of [-0.09, 0.09]) for (const z of [-0.18, 0.1]) add(g, cyl(0.04, 0.045, 0.2, 7), hide, x, 0.15, z);
-    add(g, box(0.15, 0.15, 0.18), hide, 0, 0.42, 0.24, 0.35);
-    add(g, box(0.12, 0.08, 0.06), mat('#B3A9BD'), 0, 0.37, 0.33, 0.35);
-    // cặp sừng là một vành khuyết mở lên trên
-    add(g, new THREE.TorusGeometry(0.17, 0.026, 6, 16, Math.PI * 1.15), horn, 0, 0.66, 0.17, -0.25, 0, Math.PI * 0.925);
-    for (const s of [-1, 1]) add(g, box(0.09, 0.03, 0.05), hide, s * 0.12, 0.42, 0.19);
-    add(g, cyl(0.012, 0.012, 0.2, 5), hide, 0, 0.27, -0.3, 0.25);
-  },
-  pho(g, color) {
-    add(g, lathe([[0.1, 0], [0.12, 0.05], [0.22, 0.16], [0.27, 0.28], [0.25, 0.28], [0.2, 0.18]], 20), mat('#F6F0E2', { side: THREE.DoubleSide }), 0, 0.07);
-    add(g, new THREE.TorusGeometry(0.262, 0.016, 6, 22), mat('#2B4C6F'), 0, 0.35, 0, Math.PI / 2);
-    add(g, new THREE.CircleGeometry(0.24, 18), mat('#C9853A'), 0, 0.31, 0, -Math.PI / 2);
-    for (let i = 0; i < 5; i++) add(g, new THREE.TorusGeometry(0.05 + i * 0.017, 0.012, 5, 14), mat('#FBF3DC'), -0.05 + (i % 2) * 0.05, 0.32, 0.04, Math.PI / 2);
-    for (const [x, z] of [[0.1, -0.08], [0.02, -0.13], [0.14, 0.03]]) add(g, box(0.1, 0.015, 0.07), mat('#9A4B38'), x, 0.335, z, 0.1, x * 9);
-    for (let i = 0; i < 7; i++) add(g, box(0.035, 0.012, 0.035), mat('#5C9A45'), Math.sin(i * 2.2) * 0.13, 0.35, Math.cos(i * 2.2) * 0.12, 0, i);
-    for (const x of [0, 0.045]) add(g, cyl(0.011, 0.008, 0.52, 6), mat(color), 0.13 + x, 0.46, -0.02, 0.5, 0, -0.6);
-  },
-};
-
-export function createToken(id, color) {
+/** Cá chép nhỏ bơi quanh hồ, đầu hướng +z. */
+export function createKoi(color) {
   const g = new THREE.Group();
-  add(g, cyl(0.23, 0.25, 0.06, 24), mat(color), 0, 0.03);
-  TOKENS[id](g, color);
-  const token = new THREE.Group();
-  const body = bake(g), ink = body.children[0];
-  body.material = TOKEN_BODY; ink.material = TOKEN_INK;
-  body.receiveShadow = false; // bóng nhà không làm tối quân cờ
-  token.add(body);
-  /** Thứ tự vẽ: số lớn hơn thì nằm trên. Mỗi quân bắt đầu bằng việc xóa độ sâu nên luôn đè lên những gì vẽ trước. */
-  token.userData.setLayer = (order) => { ink.renderOrder = order; body.renderOrder = order + 1; };
-  ink.onBeforeRender = (renderer) => renderer.clearDepth();
-  return token;
+  add(g, ball(0.1, 10), mat(color)).scale.set(0.75, 0.45, 1.5);
+  add(g, ball(0.06, 8), mat('#FFFFFF'), 0, 0.02, 0.03).scale.set(0.8, 0.6, 1);
+  add(g, new THREE.ConeGeometry(0.08, 0.13, 8), mat(color), 0, 0, -0.18, Math.PI / 2).scale.x = 1.2;
+  return bake(g, false);
 }
 
-/** Mũi tên chỉ người đang đi, vẽ sau mọi quân cờ. */
-export function createMarker() {
-  const m = outline(new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.36, 4), mat('#FFFFFF', { emissiveIntensity: 0.5, transparent: true })));
-  m.children[0].material = TOKEN_INK;
-  m.rotation.x = Math.PI;
-  m.renderOrder = m.children[0].renderOrder = 40;
+/** Đám mây bông, dùng chung một lượt vẽ. */
+export function createClouds(spots) {
+  const PUFFS = [[0, 0, 0, 1], [-0.95, -0.1, 0.1, 0.7], [0.95, -0.1, 0.05, 0.75], [-0.4, 0.35, -0.2, 0.75], [0.45, 0.3, -0.2, 0.7]];
+  const m = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 16, 10), mat('#8FB0B8'), spots.length * PUFFS.length);
+  const o = new THREE.Object3D();
+  m.frustumCulled = false;
+  m.userData.move = (seconds) => {
+    spots.forEach(([x, z, size], i) => {
+      const drift = Math.sin(seconds * 0.07 + i * 2) * 0.7;
+      PUFFS.forEach(([a, y, b, s], k) => {
+        // xếp theo chiều ngang màn hình
+        o.position.set(x + (a * size + drift) * Math.SQRT1_2 + b * size, y * size, z - (a * size + drift) * Math.SQRT1_2 + b * size);
+        o.scale.set(s * size, s * size * 0.62, s * size); o.updateMatrix(); m.setMatrixAt(i * PUFFS.length + k, o.matrix);
+      });
+    });
+    m.instanceMatrix.needsUpdate = true;
+  };
+  m.userData.move(0);
   return m;
 }
 
+/** Cột đèn lồng. Trả về nhóm có `userData.lamp` là phần đung đưa được. */
 export function createLantern(color) {
-  const g = new THREE.Group();
-  const wood = mat('#5A3A24'), gold = mat('#E0A526');
-  add(g, cyl(0.07, 0.1, 3.1, 8), wood, 0, 1.55);
-  add(g, box(1, 0.08, 0.08), wood, 0.4, 3);
-  add(g, cyl(0.01, 0.01, 0.3, 4), wood, 0.8, 2.85);
-  const body = add(g, new THREE.SphereGeometry(0.32, 10, 8), mat(color, { emissive: color, emissiveIntensity: 0.45 }), 0.8, 2.4);
-  body.scale.y = 1.15;
-  for (const y of [2.05, 2.75]) add(g, cyl(0.14, 0.14, 0.07, 10), gold, 0.8, y);
-  add(g, cyl(0.03, 0.05, 0.35, 6), gold, 0.8, 1.85);
+  const g = new THREE.Group(), pole = new THREE.Group(), lamp = new THREE.Group();
+  const wood = mat('#A66A3E'), gold = mat('#FFC63D');
+  add(pole, cyl(0.08, 0.12, 3.1, 10), wood, 0, 1.55);
+  add(pole, box(1, 0.1, 0.1, 0.04), wood, 0.4, 3);
+  add(lamp, cyl(0.012, 0.012, 0.3, 4), wood, 0, -0.15);
+  add(lamp, ball(0.36, 16), mat(color), 0, -0.6).scale.y = 1.05;
+  for (const y of [-0.24, -0.97]) add(lamp, cyl(0.16, 0.16, 0.08, 14), gold, 0, y);
+  add(lamp, cyl(0.03, 0.06, 0.35, 8), gold, 0, -1.15);
+  const swing = bake(lamp, false);
+  swing.position.set(0.8, 3, 0);
+  g.add(bake(pole), swing);
+  g.userData.lamp = swing;
   return g;
 }
 
@@ -287,11 +257,23 @@ export function createFestoon() {
 }
 
 /** Lũy tre: dùng InstancedMesh để mọi thân và lá chỉ tốn 2 lượt vẽ. */
+const breeze = { value: 0 };
+const swaying = (material) => {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.breeze = breeze;
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float breeze;')
+      .replace('#include <project_vertex>', `vec4 mvPosition = instanceMatrix * vec4(transformed, 1.0);
+        float bend = mvPosition.y * mvPosition.y * 0.009;
+        mvPosition.xz += vec2(sin(breeze + instanceMatrix[3].x), cos(breeze * 0.8 + instanceMatrix[3].z)) * bend;
+        mvPosition = modelViewMatrix * mvPosition; gl_Position = projectionMatrix * mvPosition;`);
+  };
+  return material;
+};
 export function createBamboo(spots) {
   const PER = 7, LEAVES = 9;
   const n = spots.length * PER;
-  const stalks = new THREE.InstancedMesh(cyl(0.05, 0.075, 1, 6), mat('#9CC25A'), n);
-  const leaves = new THREE.InstancedMesh(new THREE.ConeGeometry(0.17, 0.95, 4), mat('#6FB04C'), n * LEAVES);
+  const stalks = new THREE.InstancedMesh(cyl(0.05, 0.075, 1, 6), swaying(mat('#6F9A50')), n);
+  const leaves = new THREE.InstancedMesh(new THREE.SphereGeometry(0.17, 6, 4).scale(1, 2.6, 0.7), swaying(mat('#4C8A45')), n * LEAVES);
   const o = new THREE.Object3D();
   let si = 0, li = 0, seed = 7;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -310,10 +292,11 @@ export function createBamboo(spots) {
     }
   const g = new THREE.Group();
   for (const m of [stalks, leaves]) { m.castShadow = true; m.frustumCulled = false; g.add(m); }
+  g.userData.sway = (seconds) => { breeze.value = seconds * 1.1; };
   return g;
 }
 
-const CREAM = '#F1DFB8', INK = '#2A2522', RED = '#DB3B2B', GOLD = '#F5B31F', LEAF = '#4FA84A', GLASS = '#8FD3E0', WHITE = '#FFFBF0';
+const CREAM = '#FFEBC4', INK = '#4A3428', RED = '#F0584A', GOLD = '#FFC63D', LEAF = '#62BF50', GLASS = '#6CC7E6', WHITE = '#FFFBF0';
 
 function tree(g, x, z, s = 1) {
   add(g, cyl(0.03 * s, 0.045 * s, 0.24 * s, 6), mat('#8A5A34'), x, 0.12 * s, z);
@@ -338,21 +321,22 @@ const LEVELS = [
     add(g, new THREE.ExtrudeGeometry(flag, { depth: 0.02, bevelEnabled: false }), mat(c), 0.04, 0.72, 0);
   },
   (g, c) => { // nhà tranh
-    add(g, box(0.5, 0.2, 0.32), mat('#C99B62'), 0, 0.1, 0);
-    add(g, curvedRoof(0.36, 0.3, 0), mat('#F0C552'), 0, 0.19, 0).scale.z = 0.75;
+    add(g, box(0.5, 0.2, 0.32), mat('#E0B070'), 0, 0.1, 0);
+    add(g, curvedRoof(0.36, 0.3, 0), mat('#FFD45E'), 0, 0.19, 0).scale.z = 0.75;
     add(g, box(0.13, 0.16, 0.02), mat(c), 0, 0.08, 0.17);
     add(g, box(0.16, 0.05, 0.05), mat(c), 0, 0.5, 0);
   },
   (g, c) => { // nhà ngói
     gable(g, 0.66, 0.24, 0.32, 0.24, c);
     add(g, box(0.14, 0.19, 0.02), mat('#8A5A34'), 0, 0.095, 0.17);
-    for (const x of [-0.21, 0.21]) add(g, box(0.1, 0.1, 0.02), mat(INK), x, 0.14, 0.17);
+    for (const x of [-0.21, 0.21]) { add(g, box(0.13, 0.12, 0.02), mat(GLASS), x, 0.14, 0.17); add(g, box(0.15, 0.03, 0.05), mat(WHITE), x, 0.07, 0.18); }
+    for (const x of [-0.26, 0.26]) { add(g, cyl(0.035, 0.028, 0.05, 8), mat('#D9703F'), x, 0.025, 0.25); add(g, ball(0.045, 8), mat(LEAF), x, 0.08, 0.25); }
   },
   (g, c) => { // nhà phố
     for (const [x, h, wall] of [[-0.24, 0.62, CREAM], [0.04, 0.82, WHITE], [0.29, 0.54, '#E3C587']]) {
       add(g, box(0.25, h, 0.32), mat(wall), x, h / 2, 0);
       add(g, box(0.28, 0.06, 0.36), mat(c), x, h + 0.03, 0);
-      for (let y = 0.12; y < h - 0.08; y += 0.2) { add(g, box(0.13, 0.1, 0.02), mat(INK), x, y, 0.165); add(g, box(0.2, 0.025, 0.06), mat(c), x, y - 0.065, 0.18); }
+      for (let y = 0.12; y < h - 0.08; y += 0.2) { add(g, box(0.15, 0.11, 0.02), mat(GLASS), x, y, 0.165); add(g, box(0.2, 0.025, 0.06), mat(c), x, y - 0.065, 0.18); }
     }
   },
   (g, c) => { // khách sạn: tháp mái cong
@@ -375,7 +359,7 @@ export function createBuilding(level, color) {
 
 /** Bốn công trình góc, mặt trước hướng +z (sẽ được xoay về phía camera). */
 const BLUE = '#2369B3', TILE_RED = '#E0492F', STONE = '#D8D0BE', WOOD = '#8A5A34', PINK = '#F48FB1';
-const ball = (r, n = 10) => new THREE.SphereGeometry(r, n, Math.max(6, n - 2));
+export const ball = (r, n = 10) => new THREE.SphereGeometry(r, n, Math.max(6, n - 2));
 
 /** Cây tán tròn nhiều lớp. */
 function roundTree(g, x, z, s = 1, color = LEAF, light = '#7CC95B') {
@@ -453,18 +437,8 @@ const CORNERS = {
     for (const x of [-0.72, -0.62, 0.02]) bush(g, x, 0.27, 0.055, '#6CC04A');
   },
   park(g) { // vòng đu quay, hồ nhỏ, cây hoa và bóng bay
-    const Y = 0.72, R = 0.46, cabins = [RED, BLUE, GOLD, PINK, '#3A9B48', '#F08326', '#8E6BC0', '#45B5C4'];
-    for (const z of [-0.2, 0.02]) {
-      add(g, new THREE.TorusGeometry(R, 0.022, 6, 32), mat(WHITE), 0, Y, z);
-      add(g, new THREE.TorusGeometry(R * 0.55, 0.014, 5, 24), mat(PINK), 0, Y, z);
-      for (const s of [-1, 1]) add(g, cyl(0.022, 0.03, 0.82, 6), mat(RED), s * 0.16, 0.36, z + Math.sign(z + 0.1) * 0.05, 0, 0, s * 0.42);
-    }
-    for (let i = 0; i < 4; i++) for (const z of [-0.2, 0.02]) add(g, box(R * 2, 0.014, 0.014), mat('#FFD98A'), 0, Y, z, 0, 0, (i * Math.PI) / 4);
-    add(g, cyl(0.06, 0.06, 0.34, 12), mat(GOLD), 0, Y, -0.09, Math.PI / 2);
-    cabins.forEach((c, i) => {
-      const a = (i * Math.PI) / 4 + 0.2, x = Math.cos(a) * R, y = Y + Math.sin(a) * R;
-      add(g, box(0.13, 0.07, 0.15), mat(c), x, y - 0.08, -0.09); add(g, new THREE.ConeGeometry(0.1, 0.06, 6), mat(c), x, y + 0.02, -0.09);
-    });
+    for (const z of [-0.24, 0.06]) for (const s of [-1, 1]) add(g, cyl(0.026, 0.034, 0.82, 8), mat(RED), s * 0.16, 0.36, z, 0, 0, s * 0.42);
+    add(g, cyl(0.065, 0.065, 0.36, 14), mat(GOLD), 0, WHEEL_Y, -0.09, Math.PI / 2);
     add(g, box(0.66, 0.05, 0.4), mat(STONE), 0, 0.025, -0.09);
     // hồ nước có vịt con
     add(g, cyl(0.2, 0.21, 0.04, 20), mat(STONE), 0.62, 0.02, 0.22).scale.z = 0.7; add(g, cyl(0.17, 0.17, 0.045, 20), mat('#4CC3DB'), 0.62, 0.025, 0.22).scale.z = 0.7;
@@ -505,4 +479,41 @@ const CORNERS = {
     add(g, cyl(0.01, 0.012, 0.34, 5), mat(WHITE), 0.86, 0.17, 0.14); add(g, cyl(0.045, 0.02, 0.17, 8), mat('#F08326'), 0.94, 0.32, 0.14, 0, 0, Math.PI / 2);
   },
 };
-export function createCorner(type) { const g = new THREE.Group(); CORNERS[type](g); return bake(g); }
+const WHEEL_Y = 0.74, WHEEL_R = 0.47;
+/** Vòng đu quay; `turn(góc)` quay khung, còn cabin luôn đứng thẳng. */
+function createWheel() {
+  const frame = new THREE.Group(), cabin = new THREE.Group(), whole = new THREE.Group();
+  for (const z of [-0.11, 0.11]) {
+    add(frame, new THREE.TorusGeometry(WHEEL_R, 0.026, 8, 36), mat(WHITE), 0, 0, z);
+    add(frame, new THREE.TorusGeometry(WHEEL_R * 0.55, 0.018, 6, 26), mat(PINK), 0, 0, z);
+    for (let i = 0; i < 4; i++) add(frame, box(WHEEL_R * 2, 0.018, 0.018), mat('#FFD98A'), 0, 0, z, 0, 0, (i * Math.PI) / 4);
+  }
+  add(cabin, box(0.15, 0.08, 0.16, 0.03), mat('#FFFFFF'), 0, -0.08, 0); add(cabin, new THREE.ConeGeometry(0.115, 0.07, 12), mat('#FFFFFF'), 0, 0.02, 0);
+  const spin = bake(frame, false), shape = bake(cabin, false);
+  const colors = [RED, BLUE, GOLD, PINK, '#4DB85A', '#FF9340', '#A98BE0', '#45C5D4'];
+  const cabins = new THREE.InstancedMesh(shape.geometry, SHARED, 8), ink = new THREE.InstancedMesh(shape.geometry, OUTLINE, 8);
+  colors.forEach((c, i) => cabins.setColorAt(i, new THREE.Color(c)));
+  cabins.castShadow = true; ink.instanceMatrix = cabins.instanceMatrix;
+  const o = new THREE.Object3D();
+  whole.userData.turn = (angle) => {
+    spin.rotation.z = angle;
+    for (let i = 0; i < 8; i++) {
+      const a = angle + (i * Math.PI) / 4;
+      o.position.set(Math.cos(a) * WHEEL_R, Math.sin(a) * WHEEL_R, 0); o.updateMatrix(); cabins.setMatrixAt(i, o.matrix);
+    }
+    cabins.instanceMatrix.needsUpdate = true;
+  };
+  whole.userData.turn(0.2);
+  whole.position.set(0, WHEEL_Y, -0.09);
+  whole.add(spin, cabins, ink);
+  return whole;
+}
+
+/** Công trình góc; công viên có thêm `userData.turn` để quay đu quay. */
+export function createCorner(type) {
+  const g = new THREE.Group();
+  CORNERS[type](g);
+  const mesh = bake(g);
+  if (type === 'park') { const w = createWheel(); mesh.add(w); mesh.userData.turn = w.userData.turn; }
+  return mesh;
+}

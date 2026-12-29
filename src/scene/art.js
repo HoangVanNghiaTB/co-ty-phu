@@ -1,13 +1,16 @@
 // Hình minh họa kiểu tranh in mộc bản, vẽ trong khung 100 x 100.
 export const C = {
-  paper: '#FFF6E0', red: '#B5342B', gold: '#E0A526', indigo: '#2B4C6F',
-  green: '#4F7A4A', ink: '#2A2522', sky: '#A9C8C6', wood: '#8A5A34', pink: '#DB8FA5',
+  paper: '#FFF6E0', red: '#E8503F', gold: '#FFC341', indigo: '#3F86C9',
+  green: '#5FB44E', ink: '#4A3428', sky: '#A9C8C6', wood: '#B87745', pink: '#FF9CC2',
 };
 
 function pen(ctx) {
-  const paint = (fill, stroke = true) => {
-    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
-    if (stroke) ctx.stroke();
+  // sáng ở góc trên trái, tối dần xuống dưới, để hình phẳng trông nổi khối
+  const light = ctx.createLinearGradient(20, 0, 62, 100);
+  light.addColorStop(0, 'rgba(255,255,255,.42)'); light.addColorStop(0.45, 'rgba(255,255,255,0)'); light.addColorStop(1, 'rgba(90,40,30,.26)');
+  const paint = (fill) => {
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); ctx.fillStyle = light; ctx.fill(); }
+    ctx.stroke();
   };
   const p = {
     poly(fill, ...pts) {
@@ -20,11 +23,21 @@ function pen(ctx) {
     oval(fill, x, y, rx, ry, rot = 0) { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, rot, 0, 7); paint(fill); },
     path(fill, d) {
       const path = new Path2D(d);
-      if (fill) { ctx.fillStyle = fill; ctx.fill(path); }
+      if (fill) { ctx.fillStyle = fill; ctx.fill(path); ctx.fillStyle = light; ctx.fill(path); }
       ctx.stroke(path);
     },
     line(d, color = C.ink, width = 3) {
       ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke(new Path2D(d)); ctx.restore();
+    },
+    /** Mắt to, má hồng, miệng cười; `mouth` là độ cao của miệng. */
+    face(y, gap, size = 1, mouth = y + 8 * size) {
+      for (const s of [-1, 1]) {
+        const x = 50 + s * gap;
+        ctx.fillStyle = '#FF9AA2'; ctx.beginPath(); ctx.ellipse(x + s * 7 * size, y + 8 * size, 4.5 * size, 3 * size, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = '#3A2A24'; ctx.beginPath(); ctx.ellipse(x, y, 4 * size, 5.4 * size, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(x + 1.4 * size, y - 2 * size, 1.6 * size, 0, 7); ctx.fill();
+      }
+      p.line(`M${50 - 5 * size} ${mouth} q${5 * size} ${5 * size} ${10 * size} 0`, '#3A2A24', 2.6 * size);
     },
     text(s, x, y, size, color) {
       ctx.fillStyle = color; ctx.font = `800 ${size}px "Be Vietnam Pro"`;
@@ -83,10 +96,10 @@ const ART = {
   envelope(p) { p.rect(C.red, 22, 8, 56, 84); p.path(C.red, 'M22 8 H78 L50 38Z'); p.circle(C.gold, 50, 56, 15); p.rect(C.red, 45, 51, 10, 10); },
   coin(p) { p.circle(C.gold, 50, 50, 38); p.circle(null, 50, 50, 30); p.rect(C.paper, 39, 39, 22, 22); },
   toy(p) { p.rect(C.wood, 45, 8, 10, 24); p.path(C.red, 'M14 40 Q50 18 86 40 Q80 62 50 84 Q20 62 14 40Z'); p.path(C.gold, 'M17 50 Q50 64 83 50 Q78 60 68 69 Q50 76 32 69 Q22 60 17 50Z'); p.poly(C.ink, 45, 81, 55, 81, 50, 95); },
-  nonla(p) { p.path(C.red, 'M24 96 Q28 74 50 72 Q72 74 76 96Z'); p.circle('#E8B98C', 50, 58, 19); p.line('M43 60 v2 M57 60 v2 M44 68 q6 5 12 0'); p.path('#EBD49B', 'M6 52 Q40 34 50 10 Q60 34 94 52 Q50 64 6 52Z'); p.line('M24 45 Q50 54 76 45 M37 32 Q50 38 63 32', '#B98F4B', 3); },
-  xichlo(p) { p.path(C.indigo, 'M8 50 Q8 14 42 14 Q50 14 50 22 L34 28 V50Z'); p.rect(C.gold, 14, 50, 42, 12); p.line('M56 60 L80 60 L74 34 M66 34 H82', C.ink, 5); p.circle(C.paper, 28, 76, 15); p.circle(C.paper, 80, 76, 15); p.circle(C.ink, 28, 76, 3); p.circle(C.ink, 80, 76, 3); },
-  trau(p) { p.path('#E9DDBF', 'M34 40 Q4 40 6 8 Q18 28 40 28Z'); p.path('#E9DDBF', 'M66 40 Q96 40 94 8 Q82 28 60 28Z'); p.oval('#5B5650', 18, 50, 13, 7, 0.3); p.oval('#5B5650', 82, 50, 13, 7, -0.3); p.path('#5B5650', 'M28 34 Q50 20 72 34 L66 78 Q50 96 34 78Z'); p.oval('#A39A8E', 50, 78, 17, 12); p.circle(C.ink, 40, 50, 3); p.circle(C.ink, 60, 50, 3); p.circle(C.ink, 44, 78, 2); p.circle(C.ink, 56, 78, 2); },
-  pho(p) { p.line('M60 40 L88 6 M70 42 L96 12', C.red, 5); p.oval('#C9853A', 50, 44, 42, 14); p.line('M22 44 q8 -7 16 0 t16 0 t16 0', '#FBF3DC', 5); p.oval(C.green, 56, 40, 6, 3); p.oval(C.green, 36, 40, 5, 3); p.path(C.paper, 'M8 46 Q50 68 92 46 Q90 82 64 88 H36 Q10 82 8 46Z'); p.line('M16 64 Q50 82 84 64', C.indigo, 4); },
+  nonla(p) { p.path(C.red, 'M22 98 Q26 80 50 78 Q74 80 78 98Z'); p.circle('#F6C9A0', 50, 58, 25); p.face(60, 10); p.path('#FBE3A2', 'M4 44 Q38 28 50 4 Q62 28 96 44 Q50 58 4 44Z'); p.line('M24 38 Q50 47 76 38 M37 25 Q50 31 63 25', '#D9A552', 3); },
+  xichlo(p) { for (const x of [11, 89]) { p.oval('#5B463C', x, 66, 9, 27); p.oval('#FFE9B0', x, 66, 4.5, 19); p.line(`M${x} 48 V84`, C.ink, 1.6); } p.path('#4C9BE8', 'M20 42 Q18 6 50 6 Q82 6 80 42 Q74 34 65 42 Q57 34 50 42 Q43 34 35 42 Q26 34 20 42Z'); p.line('M37 9 Q31 22 35 38 M63 9 Q69 22 65 38', C.paper, 4); p.line('M24 42 V54 M76 42 V54', C.ink, 3.4); p.path('#FFD25A', 'M28 44 H72 V58 H28Z'); p.path('#2F7BD0', 'M22 54 H78 Q84 54 83 62 L79 86 Q77 93 69 93 H31 Q23 93 21 86 L17 62 Q16 54 22 54Z'); p.face(69, 14, 1.15); },
+  trau(p) { p.path('#FFF0CF', 'M32 34 Q2 34 8 6 Q18 24 40 24Z'); p.path('#FFF0CF', 'M68 34 Q98 34 92 6 Q82 24 60 24Z'); p.oval('#9A8FB4', 14, 46, 13, 8, 0.3); p.oval('#9A8FB4', 86, 46, 13, 8, -0.3); p.path('#9A8FB4', 'M22 44 Q22 18 50 18 Q78 18 78 44 Q80 78 50 88 Q20 78 22 44Z'); p.oval('#D9CFE6', 50, 73, 22, 15); p.face(48, 14, 1.1, 77); p.circle(C.ink, 43, 68, 2); p.circle(C.ink, 57, 68, 2); },
+  pho(p) { p.line('M60 34 L86 4 M70 36 L95 10', C.red, 5); p.oval('#E39A45', 50, 38, 41, 13); p.line('M22 38 q8 -7 16 0 t16 0 t16 0', '#FFF4DC', 6); p.oval(C.green, 58, 33, 6, 3); p.oval(C.green, 34, 33, 5, 3); p.path('#FFD25A', 'M8 40 Q50 60 92 40 Q92 82 64 92 H36 Q8 82 8 40Z'); p.line('M9 43 Q50 63 91 43', C.indigo, 5); p.face(69, 14, 1.15); },
 };
 
 export function drawArt(ctx, name, x, y, size) {

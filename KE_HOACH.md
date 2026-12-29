@@ -8,7 +8,7 @@ Game web 3D, luật nhanh có nhiều cách thắng, 2-4 người chơi chung m�
 
 ## 1. Phong cách đồ họa
 
-Low-poly 3D kết hợp màu tranh Đông Hồ. Mọi mô hình dựng bằng code từ các khối cơ bản, không cần Blender.
+"Thế giới đồ chơi" 3D: khối bo tròn, màu tươi, nhân vật có mặt cười, chất Việt Nam. Mọi mô hình dựng bằng code từ các khối cơ bản, không cần Blender.
 
 ### Bố cục màn hình
 
@@ -20,24 +20,25 @@ Low-poly 3D kết hợp màu tranh Đông Hồ. Mọi mô hình dựng bằng co
 
 ### Bảng màu
 
-Nguyên tắc: **nền nhạt, vật thể tươi và có viền mực** như tranh khắc gỗ, để nhìn rõ trên màn hình nhỏ.
+Nguyên tắc: **nền quanh bàn trầm cho dịu mắt, bàn cờ và vật thể tươi, có viền nâu mảnh**, để nhìn rõ trên màn hình nhỏ.
 
 | Phần | Màu | Mã |
 |---|---|---|
-| Nền ngoài | Xanh ngọc nhạt | `#8FCFCB` |
-| Sân gạch | Xanh cốm | `#CFE6C2` |
+| Nền ngoài | Xanh hồ trầm | `#4F7F8C` |
+| Sân gạch | Xanh rêu dịu | `#668D61` |
 | Mặt bàn | Vàng kem | `#FFF3CF` |
 | Ô đất | Giấy điệp | `#FFF6E0` |
 | Người chơi | Đỏ, xanh dương, xanh lá, vàng | `#DB3B2B` `#2369B3` `#3A9B48` `#F5B31F` |
-| Viền, chữ | Đen than | `#2A2522` |
+| Viền, chữ | Nâu than | `#4A3428` |
+| Nút chính | Đỏ san hô đậm (chữ trắng đọc rõ) | `#DB4636` |
 
 ### Thành phần
 
-- **Bàn cờ:** mặt vàng kem in hoa văn trống đồng, viền sơn son, giữa bàn là hồ sen và chùa Một Cột
-- **Quân cờ:** nón lá, xích lô, trâu, tô phở
+- **Bàn cờ:** mặt vàng kem in hoa văn trống đồng, viền đỏ san hô, giữa bàn là chùa Một Cột trên hồ sen có cá koi
+- **Quân cờ:** nón lá, xích lô, trâu, tô phở; mỗi quân có mặt, dáng đứng và kiểu đi riêng (`src/scene/tokens.js`)
 - **Công trình:** nhà tranh → nhà ngói → nhà phố → khách sạn (tòa tháp mái cong)
-- **Khung cảnh:** lũy tre, đèn lồng, ánh nắng chiều
-- **Giao diện:** thẻ đất như tranh in mộc bản, phông Be Vietnam Pro
+- **Khung cảnh:** lũy tre, đèn lồng, mây; máy yếu thì tự ngừng chuyển động phụ rồi giảm độ nét
+- **Giao diện:** bảng giấy kem bo tròn, đồng xu cạnh số tiền, phông Be Vietnam Pro
 
 ## 2. Bàn cờ 32 ô
 
@@ -168,8 +169,9 @@ src/
 
 ### Giai đoạn 7: Đồng hồ, tạm dừng, chơi online
 - [x] Mỗi lượt 30 giây suy nghĩ (không tính lúc quân đang đi), tung đôi thì có thêm 30 giây. Hết giờ: chưa tung thì đứng yên, đang chọn thì coi như không chọn
-- [x] Nút tạm dừng kiêm đồng hồ; chuyển sang ứng dụng khác thì tự dừng
+- [x] Thời gian còn lại là đường sáng chạy quanh bảng tên, ngắn dần, 10 giây cuối chuyển đỏ (trong hộp thoại có thêm số giây); máy cũng có đường này nhưng không bị giới hạn giờ; nút tạm dừng riêng; chuyển sang ứng dụng khác thì tự dừng
 - [x] Chơi online 2-4 người: phòng có mã 6 số và link mời, chỗ trống cho máy chơi
+- [x] Nút toàn màn hình (Android, iPad, máy tính); iPhone thì hiện cách thêm game ra màn hình chính (`src/fullscreen.js`, `public/`)
 - [x] Mất mạng thì vào lại đúng chỗ, máy chơi giúp trong lúc vắng; chủ phòng mới tạm dừng được
 - **Xong khi:** hai điện thoại ở hai nơi chơi hết một ván
 

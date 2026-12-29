@@ -1,14 +1,16 @@
 import * as THREE from 'three';
 import { TILES, GROUPS } from '../data/board.js';
 import { tileLayout, onTile, fromView, TILE_W, TILE_D, TILE_H, HALF } from './layout.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { drawArt, C } from './art.js';
-import { createBuilding, createCorner, createFestoon } from './models.js';
+import { createBuilding, createCorner, createFestoon, SHARED } from './models.js';
 
+const LIT = SHARED.clone(); // công trình trên ô đang sáng, khi cảnh xung quanh tối đi
 const PX = 320; // số pixel cho mỗi đơn vị bàn cờ
 const W = TILE_W * PX, H = TILE_D * PX;
 const GROUND = 200, STRIP = 372; // ranh giới: nền công trình | tên | giá
 const BANDS = { station: '#8E99A8', chance: '#F7C948', fortune: '#F0866A', tax: '#B9AFA0' };
-const CORNER_GROUND = { start: '#FFE0A0', hospital: '#DDF0E4', park: '#B9DE8C', airport: '#D3E0E8' };
+const CORNER_GROUND = { start: '#FFE5A8', hospital: '#D8F5E6', park: '#BDEB97', airport: '#CFEAF5' };
 
 // nhãn góc lệch ra phía ngoài để không che ô bên cạnh
 const LABEL_AT = { start: [0, 0.72], hospital: [-0.42, 0.55], park: [0, 0.27], airport: [0.42, 0.55] };
@@ -77,10 +79,14 @@ function paintTile(ctx, tile, state) {
     ctx.fillRect(0, STRIP, W, H - STRIP);
   }
   if (money != null) {
-    ctx.fillStyle = state ? (state.inkText && !state.blackout ? C.ink : '#FFFFFF') : C.red;
+    ctx.fillStyle = state ? (state.inkText && !state.blackout ? C.ink : '#FFFFFF') : '#D93A2B';
     drawText(ctx, state?.blackout ? 'Mất điện' : `${money}`, W / 2, (STRIP + H) / 2 + 2, W - 24, 122, 1);
   }
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 8;
+  // gờ nổi: sáng ở cạnh trên trái, tối ở cạnh dưới phải
+  ctx.lineWidth = 7;
+  ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.beginPath(); ctx.moveTo(11, H - 14); ctx.lineTo(11, 11); ctx.lineTo(W - 14, 11); ctx.stroke();
+  ctx.strokeStyle = 'rgba(120,70,40,.2)'; ctx.beginPath(); ctx.moveTo(14, H - 11); ctx.lineTo(W - 11, H - 11); ctx.lineTo(W - 11, 14); ctx.stroke();
+  ctx.strokeStyle = '#7A5A45'; ctx.lineWidth = 9;
   ctx.strokeRect(2, 2, W - 4, H - 4);
   if (state?.festival > 1) { ctx.strokeStyle = '#FFC21F'; ctx.lineWidth = 12; ctx.strokeRect(12, 12, W - 24, H - 24); }
 }
@@ -90,10 +96,10 @@ function drawCenter() {
   const S = 1024;
   const [el, ctx] = canvas(S, S);
   const g = ctx.createRadialGradient(S / 2, S / 2, 60, S / 2, S / 2, S * 0.7);
-  g.addColorStop(0, '#FFF3CF'); g.addColorStop(1, '#F6DB9C');
+  g.addColorStop(0, '#FFF8E0'); g.addColorStop(1, '#FFE8B0');
   ctx.fillStyle = g; ctx.fillRect(0, 0, S, S);
   ctx.translate(S / 2, S / 2); ctx.scale(S / 1536, S / 1536);
-  ctx.strokeStyle = ctx.fillStyle = '#E5B65C';
+  ctx.strokeStyle = ctx.fillStyle = '#F2D08A';
   const ring = (r, lw = 5) => { ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.stroke(); };
   const around = (n, fn) => {
     for (let i = 0; i < n; i++) { ctx.save(); ctx.rotate((i / n) * Math.PI * 2); fn(i); ctx.restore(); }
@@ -187,12 +193,12 @@ function glowFrame(w, d) {
 export function createBoard() {
   const group = new THREE.Group();
   const slab = (size, h, y, color) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(size, h, size), new THREE.MeshStandardMaterial({ color, roughness: 0.55 }));
+    const m = new THREE.Mesh(new RoundedBoxGeometry(size, h, size, 3, Math.min(0.14, h * 0.45)), new THREE.MeshStandardMaterial({ color, roughness: 0.6 }));
     m.position.y = y; m.castShadow = m.receiveShadow = true;
     group.add(m);
   };
-  slab(HALF * 2 + 0.44, 0.42, -0.21, '#A32A20');
-  slab(HALF * 2 + 0.2, 0.08, 0.02, '#F2B93B');
+  slab(HALF * 2 + 0.6, 0.46, -0.2, '#EE6A4C');
+  slab(HALF * 2 + 0.26, 0.12, 0.02, '#FFCF62');
   slab(HALF * 2, TILE_H - 0.03, (TILE_H - 0.03) / 2, '#C9B48A');
 
   const flat = (w, d, material, y) => {
@@ -204,11 +210,13 @@ export function createBoard() {
   const inner = (HALF - TILE_D) * 2;
   flat(inner, inner, new THREE.MeshStandardMaterial({ map: drawCenter(), roughness: 0.6 }), TILE_H - 0.01);
 
+  let turnWheel = () => {};
   const buildings = TILES.map(() => null);
   const BADGE_Y = 1.62;
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let festive = null; // { index, badge, height, rain }
-  const paints = [];
+  const paints = [], corners = [];
+  let lit = [];
   const tiles = TILES.map((tile, i) => {
     const t = tileLayout(i);
     let material;
@@ -218,12 +226,14 @@ export function createBoard() {
       ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.strokeRect(0, 0, 64, 64);
       material = new THREE.MeshStandardMaterial({ map: toTexture(el), roughness: 0.9 });
       const model = createCorner(tile.type);
+      if (model.userData.turn) turnWheel = model.userData.turn;
       const at = onTile(i, 0, -0.34);
       model.position.set(at.x, TILE_H, at.z); model.rotation.y = Math.PI / 4;
       const text = label(tile.name);
       const near = onTile(i, ...LABEL_AT[tile.type]);
       text.position.set(near.x, TILE_H, near.z);
       group.add(model, text);
+      corners[i] = { model, text };
     } else {
       const [el, ctx] = canvas(W, H);
       const map = toTexture(el);
@@ -241,7 +251,7 @@ export function createBoard() {
   group.add(frames.corner, frames.side);
 
   return {
-    group, tiles,
+    group, tiles, turnWheel: (angle) => turnWheel(angle),
     /** Làm sáng viền ô sắp đi tới; null thì tắt. */
     setTarget(index) {
       frames.corner.visible = frames.side.visible = false;
@@ -254,18 +264,27 @@ export function createBoard() {
     /** Chuyển động nhẹ của viền sáng và lễ hội; không cần vẽ lại bóng. */
     animate(seconds) {
       if (still) return;
-      for (const f of Object.values(frames)) f.material.opacity = 0.86 + Math.sin(seconds * 7) * 0.14;
+      for (const f of Object.values(frames)) f.material.opacity = 0.86 + Math.sin(seconds * 4) * 0.14;
       if (!festive) return;
       festive.badge.position.y = festive.height + Math.sin(seconds * 2) * 0.04;
       festive.rain.move(seconds);
     },
-    /** Làm sáng các ô chọn được và làm tối các ô còn lại; danh sách rỗng thì trở về bình thường. */
+    /** Các ô (cùng công trình trên đó) giữ nguyên độ sáng khi cả cảnh tối đi. */
     highlight(indices) {
+      lit = indices;
       tiles.forEach((t, i) => {
         const on = indices.includes(i);
-        t.material.color.set(indices.length && !on ? '#5F5A55' : '#FFFFFF');
-        t.material.emissive.set(on ? '#4A3408' : '#000000');
+        t.material.color.setScalar(1);
+        t.material.emissive.set(on ? '#3A2A08' : '#000000');
+        for (const model of [corners[i]?.model, buildings[i]?.mesh])
+          model?.traverse((m) => { if (m.material === SHARED || m.material === LIT) m.material = on ? LIT : SHARED; });
       });
+    },
+    /** `level` là độ sáng của đèn (1 là bình thường): ô đang chọn được bù lại cho vừa đủ sáng. */
+    setLight(level) {
+      LIT.color.setScalar(1 / level);
+      for (const i of lit) tiles[i].material.color.setScalar(1 / level);
+      corners.forEach((c, i) => c.text.material.color.setScalar(lit.includes(i) ? 1 : level));
     },
     /** Cập nhật chủ đất và công trình. Trả về công trình mới (nếu có) để tạo hiệu ứng mọc lên. */
     setTile(index, state) {

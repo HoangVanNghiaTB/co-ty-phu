@@ -18,16 +18,16 @@ function faceMaterial(value) {
   const el = document.createElement('canvas');
   el.width = el.height = 128;
   const ctx = el.getContext('2d');
-  ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, 128, 128);
+  ctx.fillStyle = '#FFFBF2'; ctx.fillRect(0, 0, 128, 128);
   // mặt 1 và 4 chấm đỏ như xúc xắc Á Đông
-  ctx.fillStyle = value === 1 || value === 4 ? '#DB3B2B' : '#2A2522';
-  for (const [x, y] of PIPS[value]) { ctx.beginPath(); ctx.arc(64 + x * 30, 64 + y * 30, value === 1 ? 19 : 12, 0, 7); ctx.fill(); }
-  return new THREE.MeshStandardMaterial({ map: toTexture(el), roughness: 0.4 });
+  ctx.fillStyle = value === 1 || value === 4 ? '#F0584A' : '#4A3428';
+  for (const [x, y] of PIPS[value]) { ctx.beginPath(); ctx.arc(64 + x * 30, 64 + y * 30, value === 1 ? 23 : 14.5, 0, 7); ctx.fill(); }
+  return new THREE.MeshStandardMaterial({ map: toTexture(el), roughness: 0.5 });
 }
 
 export function createDice() {
   const group = new THREE.Group();
-  const geometry = new RoundedBoxGeometry(SIZE, SIZE, SIZE, 3, 0.08);
+  const geometry = new RoundedBoxGeometry(SIZE, SIZE, SIZE, 4, 0.16);
   const materials = FACE_VALUES.map(faceMaterial);
   const dice = [-0.5, 0.5].map((x, i) => {
     const m = new THREE.Mesh(geometry, materials);
