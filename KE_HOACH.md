@@ -15,6 +15,7 @@ Game web 3D, luật nhanh có nhiều cách thắng, 2-4 người chơi chung m�
 - Camera cố định nhìn chéo, bàn cờ hình thoi luôn vừa khít màn hình. Không xoay, không phóng to.
 - 4 góc màn hình là 4 người chơi, giữa bàn là xúc xắc và nút tung.
 - Mỗi ô có ba phần: công trình 3D ở phía xa, tên ở giữa, số tiền ở phía gần người xem. Chữ luôn xuôi chiều.
+- 4 ô ga khác hẳn các ô đất: tàu hỏa 3D trên đường ray, tên trắng trên nền xanh đen.
 - Ô chưa có chủ hiện giá mua màu đỏ. Ô đã có chủ hiện tiền thuê trên nền màu của chủ.
 - 4 ô góc là công trình 3D: cổng làng tam quan, bệnh viện có xe cứu thương, công viên có vòng đu quay, sân bay có đường băng và đài kiểm soát.
 
@@ -35,10 +36,10 @@ Nguyên tắc: **nền quanh bàn trầm cho dịu mắt, bàn cờ và vật th
 ### Thành phần
 
 - **Bàn cờ:** mặt vàng kem in hoa văn trống đồng, viền đỏ san hô, giữa bàn là chùa Một Cột trên hồ sen có cá koi
-- **Quân cờ:** nón lá, xích lô, trâu, tô phở; mỗi quân có mặt, dáng đứng và kiểu đi riêng (`src/scene/tokens.js`)
+- **Quân cờ:** 8 nhân vật để chọn: nón lá, xích lô, trâu, tô phở, gà trống, rùa con, bánh chưng, rồng con (`src/data/players.js`). Ghế quyết định màu và thứ tự đi, nhân vật thì chọn tự do nhưng không trùng nhau; mỗi quân có mặt, dáng đứng và kiểu đi riêng (`src/scene/tokens.js`)
 - **Công trình:** nhà tranh → nhà ngói → nhà phố → khách sạn (tòa tháp mái cong)
 - **Khung cảnh:** lũy tre, đèn lồng, mây; máy yếu thì tự ngừng chuyển động phụ rồi giảm độ nét
-- **Giao diện:** bảng giấy kem bo tròn, đồng xu cạnh số tiền, phông Be Vietnam Pro
+- **Giao diện:** bảng giấy kem bo tròn, phông Be Vietnam Pro
 
 ## 2. Bàn cờ 32 ô
 

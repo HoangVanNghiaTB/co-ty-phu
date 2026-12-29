@@ -361,6 +361,28 @@ export function createBuilding(level, color) {
 const BLUE = '#2369B3', TILE_RED = '#E0492F', STONE = '#D8D0BE', WOOD = '#8A5A34', PINK = '#F48FB1';
 export const ball = (r, n = 10) => new THREE.SphereGeometry(r, n, Math.max(6, n - 2));
 
+let train = null;
+/** Đầu tàu hơi nước đồ chơi cho bốn ô ga, chạy theo bề ngang ô. */
+export function createTrain() {
+  if (!train) {
+    const g = new THREE.Group(), body = mat('#4A6A8A'), dark = mat('#33475C'), cream = mat('#FFF0C4'), gold = mat(GOLD);
+    add(g, box(0.74, 0.07, 0.25, 0.025), dark, 0, 0.12, 0);
+    add(g, cyl(0.115, 0.115, 0.42, 16), body, 0.12, 0.26, 0, 0, 0, Math.PI / 2);
+    add(g, cyl(0.12, 0.12, 0.035, 16), gold, 0.03, 0.26, 0, 0, 0, Math.PI / 2);
+    add(g, cyl(0.1, 0.12, 0.05, 16), cream, 0.345, 0.26, 0, 0, 0, -Math.PI / 2);
+    add(g, box(0.26, 0.3, 0.27, 0.035), body, -0.22, 0.3, 0);
+    for (const s of [-1, 1]) add(g, box(0.15, 0.12, 0.02), cream, -0.22, 0.35, s * 0.135);
+    add(g, box(0.33, 0.05, 0.33, 0.022), mat('#A274D1'), -0.22, 0.475, 0); // tím: không trùng màu người chơi nào
+    add(g, cyl(0.06, 0.04, 0.15, 12), dark, 0.24, 0.42, 0); add(g, ball(0.045), gold, 0.08, 0.385, 0);
+    for (const s of [-1, 1]) for (const [x, r] of [[-0.24, 0.095], [0.02, 0.075], [0.22, 0.075]]) {
+      add(g, cyl(r, r, 0.035, 14), dark, x, r + 0.01, s * 0.135, Math.PI / 2); add(g, cyl(r * 0.5, r * 0.5, 0.045, 10), gold, x, r + 0.01, s * 0.135, Math.PI / 2);
+    }
+    for (const [x, y, r] of [[0.25, 0.56, 0.05], [0.2, 0.64, 0.065]]) add(g, ball(r), mat('#FFFFFF'), x, y, 0);
+    train = bake(g);
+  }
+  return train.clone();
+}
+
 /** Cây tán tròn nhiều lớp. */
 function roundTree(g, x, z, s = 1, color = LEAF, light = '#7CC95B') {
   add(g, cyl(0.025 * s, 0.045 * s, 0.26 * s, 6), mat(WOOD), x, 0.13 * s, z);

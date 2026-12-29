@@ -166,3 +166,25 @@ test('online: dữ liệu bậy không làm sập máy chủ', async (t) => {
   await until(() => big.ws.readyState === 3 && flood.ws.readyState === 3, 'ngắt người phá');
   assert.ok((await guest(port, { t: 'create' })).room);
 });
+
+test('online: chọn nhân vật, không trùng nhau, đổi ghế thì nhân vật đi theo', async (t) => {
+  const { port } = await start(t);
+  const a = await guest(port, { t: 'create' }, { play: false });
+  const b = await guest(port, { t: 'join', code: a.room.code }, { play: false });
+  const cast = () => a.room.seats.map((s) => s.character);
+  assert.deepEqual(cast(), ['nonla', 'xichlo', 'trau', 'pho']);
+  a.send({ t: 'character', id: 'rong' });
+  await until(() => cast()[0] === 'rong', 'chọn nhân vật chưa ai dùng');
+  b.send({ t: 'character', id: 'rong' }); b.send({ t: 'character', id: '__proto__' }); b.send({ t: 'character' }); // đã có người dùng, hoặc bậy
+  b.send({ t: 'character', id: 'trau' });
+  await until(() => cast()[1] === 'trau', 'lấy nhân vật của máy');
+  assert.deepEqual(cast(), ['rong', 'trau', 'xichlo', 'pho']);
+  b.send({ t: 'seat', i: 3 });
+  await until(() => b.room.you === 3, 'đổi ghế');
+  assert.deepEqual(cast(), ['rong', 'pho', 'xichlo', 'trau']);
+  a.send({ t: 'start' });
+  await until(() => a.state, 'vào ván');
+  assert.deepEqual(a.state.players.map((p) => [p.id, p.name, p.token]), [['rong', 'Rồng Con', 0], ['pho', 'Tô Phở', 1], ['xichlo', 'Xích Lô', 2], ['trau', 'Trâu', 3]]);
+  a.send({ t: 'character', id: 'rua' }); await pause(50); // đang chơi thì không đổi được
+  assert.equal(cast()[0], 'rong');
+});

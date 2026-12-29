@@ -1,5 +1,6 @@
 // Bốn quân cờ kiểu đồ chơi: tròn trịa, mắt to, mỗi quân một dáng đi. Mặt trước hướng về +z.
 import * as THREE from 'three';
+import { mix } from './art.js';
 import { add, mat, bake, hull, box, ball, lathe, cyl, outline, SHARED } from './models.js';
 
 // Vẽ sau cùng (nhóm trong suốt) để không bị nhà cửa che.
@@ -20,7 +21,7 @@ function face(g, y, z, { gap = 0.065, r = 0.034, cheeks = 0.115, mouth = 0.035 }
     add(g, ball(r * 0.4, 8), mat('#FFFFFF'), s * gap + r * 0.3, y + r * 0.55, z + r * 0.5);
     add(g, ball(r * 0.85, 8), mat(BLUSH), s * cheeks, y - 0.05, z - 0.022).scale.set(1, 0.7, 0.5);
   }
-  add(g, ring(mouth, 0.009, Math.PI), mat(DARK), 0, y - 0.04, z + 0.006, 0, 0, Math.PI);
+  if (mouth) add(g, ring(mouth, 0.009, Math.PI), mat(DARK), 0, y - 0.04, z + 0.006, 0, 0, Math.PI);
 }
 
 const wheel = (r) => (g) => {
@@ -29,10 +30,15 @@ const wheel = (r) => (g) => {
   add(g, box(0.034, r * 1.5, 0.022), mat('#8FC4EE')); add(g, box(0.034, 0.022, r * 1.5), mat('#8FC4EE'));
   add(g, cyl(0.032, 0.032, 0.06, 10), mat(GOLD), 0, 0, 0, 0, 0, Math.PI / 2);
 };
-const arm = (side, color) => (g) => {
+const arm = (side, color, hand = SKIN) => (g) => {
   add(g, capsule(0.04, 0.08), mat(color), side * 0.03, -0.05, 0.01, 0, 0, side * 0.5);
-  add(g, ball(0.045, 10), mat(SKIN), side * 0.065, -0.115, 0.02);
+  add(g, ball(0.045, 10), mat(hand), side * 0.065, -0.115, 0.02);
 };
+
+function wing(g, side, c) {
+  add(g, ball(0.1, 10), mat(mix(c, '#4A2018', 0.14)), side * 0.02, -0.06, -0.03, 0.35).scale.set(0.42, 1, 1.25);
+  for (const [y, z] of [[-0.12, -0.09], [-0.085, -0.14]]) add(g, ball(0.045, 8), mat('#FFC64F'), side * 0.03, y, z).scale.set(0.5, 0.8, 1.3);
+}
 
 /** Mỗi phần: [tên, [x, y, z] của khớp, hàm dựng]. `hop` là độ cao khi nhảy qua một ô. */
 const DESIGNS = {
@@ -71,7 +77,7 @@ const DESIGNS = {
         add(g, box(0.3, 0.06, 0.2, 0.028), mat(GOLD), 0, 0.375, 0.06);
         // mui xe có sọc
         const hood = new THREE.Group(); hood.position.set(0, 0.47, -0.05); hood.rotation.x = -0.12; g.add(hood);
-        add(hood, new THREE.SphereGeometry(0.235, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat('#4C9BE8')).scale.set(0.95, 0.95, 0.85);
+        add(hood, new THREE.SphereGeometry(0.235, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat(mix(c, '#FFFFFF', 0.32))).scale.set(0.95, 0.95, 0.85);
         for (const x of [-0.11, 0, 0.11]) add(hood, ring(Math.sqrt(0.225 ** 2 - x * x), 0.013, Math.PI), mat(CREAM), x, 0, 0, 0, Math.PI / 2).scale.set(0.85, 0.97, 1);
         // đèn pha là đôi mắt
         for (const s of [-1, 1]) {
@@ -139,6 +145,146 @@ const DESIGNS = {
       }],
     ],
     pose(p, t, moving, beat) { p.body.rotation.z = moving ? Math.sin(beat) * 0.16 : Math.sin(t * 1.9) * 0.045; },
+  },
+  gatrong: {
+    hop: 0.42,
+    parts: (c) => [
+      ['body', [0, 0, 0], (g) => {
+        for (const s of [-1, 1]) {
+          add(g, cyl(0.024, 0.024, 0.12, 8), mat('#FF9A2E'), s * 0.075, 0.12, 0.02);
+          for (const a of [-0.5, 0, 0.5]) add(g, capsule(0.02, 0.06), mat('#FF9A2E'), s * 0.075 + Math.sin(a) * 0.045, 0.068, 0.045 + Math.cos(a) * 0.035, Math.PI / 2, 0, -a);
+        }
+        add(g, ball(0.19, 14), mat(c), 0, 0.29, -0.02).scale.set(1, 0.95, 1.14);
+        add(g, ball(0.13, 12), mat(mix(c, '#FFFFFF', 0.4)), 0, 0.26, 0.1).scale.set(1, 1, 0.8);
+      }],
+      ['head', [0, 0.4, 0.06], (g) => {
+        // lông cổ vàng xòe như tranh gà Đông Hồ
+        add(g, lathe([[0, 0.12], [0.1, 0.11], [0.15, 0.02], [0.19, -0.07], [0.165, -0.085], [0, -0.03]], 16), mat('#FFC64F'));
+        for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2; add(g, ball(0.045, 8), mat(i % 2 ? '#FFC64F' : '#FFB032'), Math.sin(a) * 0.165, -0.075, Math.cos(a) * 0.165).scale.y = 0.8; }
+        add(g, ball(0.15, 14), mat('#FFD87E'), 0, 0.14, 0);
+        face(g, 0.165, 0.138, { gap: 0.066, cheeks: 0.112, mouth: 0 });
+        add(g, new THREE.ConeGeometry(0.052, 0.13, 10), mat('#FF9A2E'), 0, 0.13, 0.195, Math.PI / 2 + 0.12);
+        for (const s of [-1, 1]) add(g, ball(0.03, 8), mat('#E8402E'), s * 0.026, 0.055, 0.155).scale.set(0.8, 1.35, 0.7);
+        for (const [z, r, y] of [[0.075, 0.045, 0.285], [0.005, 0.058, 0.31], [-0.07, 0.048, 0.285]]) add(g, ball(r, 10), mat('#E8402E'), 0, y, z).scale.set(0.62, 1.15, 0.9);
+      }],
+      ['left', [-0.17, 0.34, -0.01], (g) => wing(g, -1, c)], ['right', [0.17, 0.34, -0.01], (g) => wing(g, 1, c)],
+      ['tail', [0, 0.32, -0.17], (g) => {
+        for (const [x, r, tilt, color] of [[0, 0.19, 0, '#3F9E58'], [-0.06, 0.17, 0.32, '#3F86C9'], [0.06, 0.17, -0.32, '#3F86C9'], [-0.1, 0.135, 0.62, '#E8503F'], [0.1, 0.135, -0.62, '#E8503F']]) {
+          const plume = new THREE.Group(); plume.rotation.z = tilt; plume.position.x = x * 0.5; g.add(plume);
+          add(plume, ring(r, 0.036, Math.PI * 0.72), mat(color), 0, r * 0.55, -r * 0.62, 0, Math.PI / 2, 0);
+          add(plume, ball(0.038, 8), mat(color), 0, r * 0.53, -r * 1.62);
+        }
+      }],
+    ],
+    pose(p, t, moving, beat) {
+      p.head.rotation.x = moving ? Math.sin(beat * 2) * 0.16 : Math.max(0, Math.sin(t * 1.1) - 0.75) * -1.1; // thỉnh thoảng ngẩng cổ gáy
+      p.head.rotation.z = Math.sin(t * 1.5) * 0.06;
+      const flap = moving ? 0.5 + Math.abs(Math.sin(beat)) * 0.9 : 0.08 + Math.max(0, Math.sin(t * 1.1) - 0.75) * 2;
+      p.left.rotation.z = -flap; p.right.rotation.z = flap;
+      p.tail.rotation.z = Math.sin(t * (moving ? 8 : 2)) * 0.09;
+    },
+  },
+  rua: {
+    hop: 0.2,
+    parts: (c) => {
+      const skin = '#A5DB73', legs = (pairs) => (g) => { for (const [x, z] of pairs) { add(g, ball(0.082, 10), mat(skin), x, -0.05, z).scale.set(1, 0.85, 1.2); add(g, ball(0.05, 8), mat('#86C95C'), x, -0.09, z + 0.05).scale.set(1.1, 0.5, 1); } };
+      return [
+        ['body', [0, 0, 0], (g) => {
+          add(g, cyl(0.24, 0.2, 0.07, 20), mat('#FFE7A8'), 0, 0.15, -0.03);
+          add(g, new THREE.SphereGeometry(0.265, 20, 9, 0, Math.PI * 2, 0, Math.PI / 2), mat(mix(c, '#FFFFFF', 0.08)), 0, 0.18, -0.03).scale.set(1, 0.92, 1.05);
+          add(g, ring(0.258, 0.034), mat(mix(c, '#FFFFFF', 0.36)), 0, 0.185, -0.03, Math.PI / 2).scale.set(1, 1.05, 1);
+          // vân mai: một mảng giữa, sáu mảng quanh
+          const plate = (a, tip, r) => { const d = new THREE.Vector3(Math.sin(a) * Math.sin(tip), Math.cos(tip), Math.cos(a) * Math.sin(tip)); const m = add(g, cyl(r * 0.8, r, 0.03, 6), mat(mix(c, '#FFFFFF', 0.36)), d.x * 0.262, 0.18 + d.y * 0.241, -0.03 + d.z * 0.275); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d); };
+          for (let i = 0; i < 6; i++) plate((i + 0.5) * Math.PI / 3, 0.92, 0.068);
+          add(g, ball(0.045, 8), mat(skin), 0, 0.14, -0.31).scale.set(0.7, 0.6, 1.3);
+          // bông sen trên mai
+          for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2; add(g, ball(0.055, 9), mat('#FF9CC2'), Math.sin(a) * 0.066, 0.455, -0.03 + Math.cos(a) * 0.066, Math.cos(a) * 0.6, 0, -Math.sin(a) * 0.6).scale.set(0.72, 1.35, 0.72); }
+          for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; add(g, ball(0.045, 8), mat('#FFC9DD'), Math.sin(a) * 0.026, 0.485, -0.03 + Math.cos(a) * 0.026).scale.set(0.7, 1.4, 0.7); }
+          add(g, ball(0.028, 8), mat(GOLD), 0, 0.53, -0.03);
+        }],
+        ['a', [0, 0.13, 0], legs([[-0.19, 0.14], [0.19, -0.17]])], ['b', [0, 0.13, 0], legs([[0.19, 0.14], [-0.19, -0.17]])],
+        ['head', [0, 0.23, 0.2], (g) => {
+          add(g, capsule(0.075, 0.08), mat(skin), 0, 0, 0.02, 0.9);
+          add(g, ball(0.155, 14), mat(skin), 0, 0.09, 0.1).scale.set(1.06, 0.95, 0.95);
+          face(g, 0.115, 0.236, { gap: 0.07, r: 0.036, cheeks: 0.118 });
+        }],
+      ];
+    },
+    pose(p, t, moving, beat) {
+      p.a.position.z = moving ? Math.sin(beat) * 0.05 : 0; p.b.position.z = moving ? -Math.sin(beat) * 0.05 : 0;
+      p.body.rotation.z = moving ? Math.sin(beat) * 0.07 : 0;
+      p.head.position.z = 0.2 + (moving ? 0.02 : Math.sin(t * 0.9) * 0.025); // rụt cổ rồi thò ra
+      p.head.rotation.z = Math.sin(t * 1.3) * 0.09;
+    },
+  },
+  banhchung: {
+    hop: 0.4,
+    parts: (c) => {
+      const leaf = '#6DB653', deep = '#4B8F3E', tie = '#FFF0C4';
+      return [
+        ['body', [0, 0, 0], (g) => {
+          for (const s of [-1, 1]) add(g, ball(0.075, 10), mat(deep), s * 0.1, 0.075, 0.04).scale.set(1, 0.65, 1.25);
+          add(g, box(0.45, 0.43, 0.25, 0.065), mat(leaf), 0, 0.32, 0);
+          // mép lá dong gấp chéo ở bốn góc
+          for (const [x, y, a] of [[-0.165, 0.475, 0.785], [0.165, 0.165, 0.785], [-0.165, 0.165, -0.785], [0.165, 0.475, -0.785]]) add(g, box(0.13, 0.05, 0.262, 0.012), mat(deep), x, y, 0, 0, 0, a);
+          // lạt buộc
+          for (const x of [-0.155, 0.155]) add(g, box(0.026, 0.452, 0.272, 0.011), mat(tie), x, 0.32, 0);
+          for (const y of [0.18, 0.465]) add(g, box(0.472, 0.026, 0.272, 0.011), mat(tie), 0, y, 0);
+          face(g, 0.335, 0.132, { gap: 0.064, r: 0.037, cheeks: 0.112, mouth: 0.038 });
+          // nơ và hoa đào
+          for (const s of [-1, 1]) add(g, ball(0.08, 10), mat(c), s * 0.085, 0.575, 0.01, 0, 0, s * 0.35).scale.set(1.15, 0.72, 0.6);
+          add(g, ball(0.04, 10), mat(mix(c, '#FFFFFF', 0.3)), 0, 0.565, 0.025);
+          for (let i = 0; i < 5; i++) { const a = i * 1.2566; add(g, ball(0.032, 8), mat('#FF9CC2'), 0.165 + Math.sin(a) * 0.04, 0.475 + Math.cos(a) * 0.04, 0.148).scale.z = 0.5; }
+          add(g, ball(0.02, 8), mat(GOLD), 0.165, 0.475, 0.165);
+        }],
+        ['left', [-0.225, 0.33, 0], arm(-1, deep, leaf)], ['right', [0.225, 0.33, 0], arm(1, deep, leaf)],
+      ];
+    },
+    pose(p, t, moving, beat) {
+      p.body.rotation.z = moving ? Math.sin(beat) * 0.15 : Math.sin(t * 1.6) * 0.035; // lắc lư từng cạnh
+      p.left.rotation.z = moving ? -0.7 - Math.sin(beat) * 0.4 : -0.2 - Math.sin(t * 2) * 0.12;
+      p.right.rotation.z = moving ? 0.7 - Math.sin(beat) * 0.4 : 0.35 + Math.sin(t * 2.4) * 0.25;
+    },
+  },
+  rong: {
+    hop: 0.52,
+    parts: (c) => {
+      const jade = '#4FC3A4', pale = '#C5F0DC', flame = '#FF9A3D';
+      return [
+        ['body', [0, 0, 0], (g) => {
+          for (const s of [-1, 1]) add(g, ball(0.075, 10), mat(jade), s * 0.095, 0.08, 0.05).scale.set(1, 0.75, 1.3);
+          add(g, ball(0.17, 13), mat(jade), 0, 0.24, 0).scale.set(1, 1.08, 0.95);
+          add(g, ball(0.13, 12), mat('#FFE9A8'), 0, 0.225, 0.062).scale.set(1, 1.12, 0.86);
+          for (const y of [0.17, 0.225, 0.28]) add(g, ring(0.095, 0.007, Math.PI * 0.8), mat('#E9BE62'), 0, y, 0.075, Math.PI / 2, 0, Math.PI * 0.1).scale.z = 0.8;
+          add(g, ring(0.118, 0.034), mat(c), 0, 0.37, 0.01, Math.PI / 2 - 0.15);
+        }],
+        ['left', [-0.15, 0.3, 0.02], arm(-1, jade, jade)], ['right', [0.15, 0.3, 0.02], arm(1, jade, jade)],
+        ['tail', [0, 0.16, -0.12], (g) => {
+          for (const [x, y, z, r] of [[0, 0, -0.05, 0.085], [0.05, 0.03, -0.12, 0.07], [0.13, 0.08, -0.15, 0.056], [0.2, 0.15, -0.14, 0.045]]) add(g, ball(r, 10), mat(jade), x, y, z);
+          for (const [x, y, r] of [[0.225, 0.22, 0.05], [0.26, 0.27, 0.036], [0.205, 0.28, 0.032]]) add(g, ball(r, 8), mat(flame), x, y, -0.135).scale.y = 1.4;
+        }],
+        ['head', [0, 0.41, 0.03], (g) => {
+          // bờm lửa phía sau
+          for (let i = 0; i < 9; i++) { const a = -2.05 + (i / 8) * 4.1; add(g, ball(0.068, 9), mat(i % 2 ? '#FFB84D' : flame), Math.sin(a) * 0.19, 0.12 + Math.cos(a) * 0.165, -0.075, 0, 0, -a).scale.set(0.75, 1.45, 0.7); }
+          add(g, ball(0.18, 14), mat(jade), 0, 0.12, 0.02).scale.set(1.04, 0.95, 0.95);
+          add(g, ball(0.115, 13), mat(pale), 0, 0.04, 0.14).scale.set(1.1, 0.7, 0.8);
+          for (const s of [-1, 1]) {
+            add(g, ball(0.015, 6), mat('#2F8E76'), s * 0.042, 0.078, 0.222);
+            add(g, ball(0.037, 10), mat(DARK), s * 0.088, 0.152, 0.17).scale.set(1, 1.3, 0.6); add(g, ball(0.015, 6), mat('#FFFFFF'), s * 0.088 + 0.011, 0.174, 0.189);
+            add(g, ball(0.03, 8), mat(BLUSH), s * 0.145, 0.09, 0.133).scale.set(1, 0.7, 0.6);
+            add(g, capsule(0.023, 0.13), mat(GOLD), s * 0.105, 0.335, 0.01, 0, 0, s * -0.42); add(g, capsule(0.019, 0.05), mat(GOLD), s * 0.082, 0.36, 0.035, 0.3, 0, s * 0.5);
+            add(g, ring(0.042, 0.01, Math.PI), mat(GOLD), s * 0.148, 0.035, 0.175, 0, s * 0.35, Math.PI); // râu cong lên
+          }
+          add(g, ring(0.036, 0.009, Math.PI), mat(DARK), 0, 0.018, 0.228, 0, 0, Math.PI);
+          add(g, ball(0.034, 8), mat('#FFD36B'), 0, 0.245, 0.135).scale.set(0.8, 1.2, 0.6);
+        }],
+      ];
+    },
+    pose(p, t, moving, beat) {
+      p.tail.rotation.y = Math.sin(t * (moving ? 8 : 2.4)) * 0.3;
+      p.head.rotation.z = Math.sin(t * 1.4) * 0.07; p.head.rotation.x = moving ? -0.1 : Math.sin(t * 1.1) * 0.05;
+      p.left.rotation.z = moving ? -1.3 - Math.sin(beat) * 0.3 : -0.2; p.right.rotation.z = moving ? 1.3 + Math.sin(beat) * 0.3 : 0.25 + Math.sin(t * 2.1) * 0.2; // dang tay bay
+    },
   },
 };
 

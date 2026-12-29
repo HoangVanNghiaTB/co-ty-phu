@@ -3,7 +3,7 @@ import { randomInt } from 'node:crypto';
 import { WebSocketServer } from 'ws';
 import { Game } from '../src/game/game.js';
 import { decideAI } from '../src/game/ai.js';
-import { PLAYERS } from '../src/data/players.js';
+import { SEATS, CHARACTERS, seated, isCharacter } from '../src/data/players.js';
 import { createTimeline, createClock } from '../src/game/timeline.js';
 import { PACE, TURN_MS } from '../src/game/pace.js';
 
@@ -23,7 +23,7 @@ const later = (ms, run) => { const id = setTimeout(run, ms); id.unref?.(); retur
 class Room {
   constructor(code, options, close) {
     Object.assign(this, { code, options, close, host: 0, rounds: 30, teams: false, playing: false, asked: 0, pending: null });
-    this.seats = PLAYERS.map(() => ({ kind: 'ai', key: null, socket: null, timer: null }));
+    this.seats = SEATS.map((_, i) => ({ character: CHARACTERS[i].id, kind: 'ai', key: null, socket: null, timer: null }));
   }
 
   // ---- gửi đi ----
@@ -34,7 +34,7 @@ class Room {
   /** Tình trạng phòng, kèm chỗ ngồi của từng người nhận. */
   announce() {
     const { code, host, rounds, teams, playing } = this;
-    const seats = this.seats.map((s) => ({ kind: s.key ? 'human' : s.kind, online: !!s.socket }));
+    const seats = this.seats.map((s) => ({ character: s.character, kind: s.key ? 'human' : s.kind, online: !!s.socket }));
     this.seats.forEach((s, you) => send(s.socket, { t: 'room', code, host, rounds, teams, playing, seats, you }));
   }
 
@@ -122,12 +122,21 @@ class Room {
         this.timeline.pause(m.on);
         return this.broadcast({ t: 'pause', on: m.on });
       }
-      case 'seat': { // đổi sang quân khác còn trống
+      case 'seat': { // đổi sang ghế khác còn trống
         const to = this.seats[m.i];
         if (this.playing || !Number.isInteger(m.i) || !to || to.key) return;
         if (isHost) this.host = m.i;
+        [to.character, seat.character] = [seat.character, to.character]; // nhân vật đi theo người
         Object.assign(to, { key: seat.key, socket: seat.socket });
         Object.assign(seat, { key: null, socket: null });
+        return this.announce();
+      }
+      case 'character': { // đang ở ghế của Máy thì đổi cho nhau, của người khác thì thôi
+        if (this.playing || !isCharacter(m.id)) return;
+        const other = this.seats.find((s) => s.character === m.id);
+        if (other?.key) return;
+        if (other) other.character = seat.character;
+        seat.character = m.id;
         return this.announce();
       }
       case 'option': {
@@ -145,10 +154,10 @@ class Room {
 
   // ---- ván chơi ----
   start() {
-    const players = PLAYERS.flatMap((p, token) => {
+    const players = SEATS.flatMap((_, token) => {
       const s = this.seats[token];
       if (!s.key && s.kind === 'none') return [];
-      return [{ ...p, token, kind: s.key ? 'human' : 'ai', team: this.teams ? token % 2 : token }];
+      return [{ ...seated(token, s.character), kind: s.key ? 'human' : 'ai', team: this.teams ? token % 2 : token }];
     });
     if (players.length < 2) return;
     this.timeline = createTimeline();

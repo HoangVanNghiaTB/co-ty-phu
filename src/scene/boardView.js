@@ -3,7 +3,7 @@ import { TILES, GROUPS } from '../data/board.js';
 import { tileLayout, onTile, fromView, TILE_W, TILE_D, TILE_H, HALF } from './layout.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { drawArt, C } from './art.js';
-import { createBuilding, createCorner, createFestoon, SHARED } from './models.js';
+import { createBuilding, createCorner, createFestoon, createTrain, SHARED } from './models.js';
 
 const LIT = SHARED.clone(); // công trình trên ô đang sáng, khi cảnh xung quanh tối đi
 const PX = 320; // số pixel cho mỗi đơn vị bàn cờ
@@ -68,11 +68,18 @@ function paintTile(ctx, tile, state) {
     ctx.restore();
     ctx.fillStyle = '#FFEDB0'; ctx.fillRect(0, GROUND, W, STRIP - GROUND);
   }
-  if (!state) {
+  const station = tile.type === 'station';
+  if (station) { // sân ga có đường ray, tên trắng trên nền xanh đen như biển tên ga
+    ctx.fillStyle = '#C9DCE8'; ctx.fillRect(0, 0, W, GROUND);
+    ctx.fillStyle = '#9A6B45'; for (let x = 8; x < W; x += 38) ctx.fillRect(x, 58, 20, 92);
+    ctx.fillStyle = '#5E6E7D'; ctx.fillRect(0, 70, W, 11); ctx.fillRect(0, 126, W, 11);
+    ctx.fillStyle = '#2F4A63'; ctx.fillRect(0, GROUND - 20, W, STRIP - GROUND + 20);
+    ctx.fillStyle = '#FFC341'; ctx.fillRect(0, GROUND - 20, W, 11); ctx.fillRect(0, STRIP - 11, W, 11);
+  } else if (!state) {
     drawArt(ctx, tile.art, W / 2 - 76, 6, 152);
   }
-  ctx.fillStyle = C.ink;
-  drawText(ctx, tile.name, W / 2, (GROUND + STRIP) / 2 + 5, W - 16, 88, 2);
+  ctx.fillStyle = station ? '#FFFFFF' : C.ink;
+  drawText(ctx, tile.name, W / 2, (GROUND + STRIP) / 2 + (station ? -4 : 5), W - 16, station ? 74 : 88, 2);
   const money = state ? state.rent : tile.price ?? tile.amount ?? (tile.percent && `${tile.percent}%`);
   if (state) {
     ctx.fillStyle = state.blackout ? '#8C8272' : state.color;
@@ -215,7 +222,7 @@ export function createBoard() {
   const BADGE_Y = 1.62;
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let festive = null; // { index, badge, height, rain }
-  const paints = [], corners = [];
+  const paints = [], corners = [], trains = [];
   let lit = [];
   const tiles = TILES.map((tile, i) => {
     const t = tileLayout(i);
@@ -239,6 +246,12 @@ export function createBoard() {
       const map = toTexture(el);
       paints[i] = (state) => { paintTile(ctx, tile, state); map.needsUpdate = true; };
       paints[i](null);
+      if (tile.type === 'station') {
+        const at = onTile(i, 0.06, -0.42);
+        trains[i] = createTrain(); trains[i].scale.setScalar(0.82); // nhỏ vừa đủ để không che giá ô phía sau
+        trains[i].position.set(at.x, TILE_H, at.z); trains[i].rotation.y = t.angle;
+        group.add(trains[i]);
+      }
       material = new THREE.MeshStandardMaterial({ map, roughness: 0.9 });
     }
     const mesh = flat(t.corner ? TILE_D : TILE_W, TILE_D, material, TILE_H);
@@ -276,7 +289,7 @@ export function createBoard() {
         const on = indices.includes(i);
         t.material.color.setScalar(1);
         t.material.emissive.set(on ? '#3A2A08' : '#000000');
-        for (const model of [corners[i]?.model, buildings[i]?.mesh])
+        for (const model of [corners[i]?.model, trains[i], buildings[i]?.mesh])
           model?.traverse((m) => { if (m.material === SHARED || m.material === LIT) m.material = on ? LIT : SHARED; });
       });
     },
@@ -297,7 +310,7 @@ export function createBoard() {
       if (festive?.index === index) { festive.rain.mesh.dispose(); festive = null; }
       if (!state) return null;
       const mesh = createBuilding(state.houses, state.color);
-      const at = onTile(index, 0, -0.53);
+      const at = trains[index] ? onTile(index, -0.36, -0.68) : onTile(index, 0, -0.53); // ở ga thì cờ cắm sau tàu
       mesh.position.set(at.x, TILE_H, at.z); mesh.rotation.y = tileLayout(index).angle;
       if (state.festival > 1) {
         const badge = festivalBadge(state.festival), rain = confettiRain();

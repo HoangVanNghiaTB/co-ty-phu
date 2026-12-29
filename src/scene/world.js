@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createBoard, toTexture } from './boardView.js';
 import { bake, createPagoda, createPond, createBamboo, createLantern, createKoi, createClouds, add, mat } from './models.js';
+import { seated } from '../data/players.js';
 import { createToken, createMarker, keepBright } from './tokens.js';
 import { createDice } from './dice.js';
 import { PACE } from '../game/pace.js';
@@ -95,12 +96,23 @@ export function createWorld(container, players) {
   const dice = createDice();
   scene.add(dice.group);
 
+  const cast = players.map((p) => p.id);
   const tokens = players.map((p, i) => {
     const g = createToken(p.id, p.color);
     g.userData.setLayer(10 + i * 4);
     scene.add(g);
     return g;
   });
+  /** Đổi nhân vật của chỗ `slot`, giữ nguyên chỗ đang đứng. */
+  function setCharacter(slot, id) {
+    if (cast[slot] === id) return;
+    const old = tokens[slot], g = createToken(id, seated(slot, id).color);
+    g.position.copy(old.position); g.scale.copy(old.scale); g.rotation.copy(old.rotation); g.visible = old.visible;
+    g.userData.setLayer(10 + slot * 4);
+    old.traverse((m) => { m.geometry?.dispose(); });
+    scene.remove(old); scene.add(g);
+    tokens[slot] = g; cast[slot] = id;
+  }
   const marker = createMarker();
   marker.visible = false; // chỉ hiện khi đã có người đi
   scene.add(marker);
@@ -325,7 +337,7 @@ export function createWorld(container, players) {
   });
 
   Object.assign(api, {
-    camera, renderer, tokens, dice: dice.dice, setTile, placeToken,
+    camera, renderer, tokens, dice: dice.dice, setTile, placeToken, setCharacter,
     burst,
     /** Bỏ mọi chuyển động đang dở, trước khi đặt lại cả ván. */
     halt() { running.clear(); highlight([]); board.setTarget(null); },

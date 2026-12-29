@@ -1,7 +1,8 @@
 // Chơi online ở phía trình duyệt: vào phòng, phòng chờ, rồi hiện lại những gì máy chủ gửi về.
-import { PLAYERS } from './data/players.js';
+import { SEATS } from './data/players.js';
 import { Game } from './game/game.js';
-import { dialog, picture, openPause, closePause, showNet } from './ui/hud.js';
+import { dialog, openPause, closePause, showNet, lengthChips, markChips } from './ui/hud.js';
+import { castRow, drawCast, drawSeat, seatFace } from './ui/cast.js';
 import { C } from './scene/art.js';
 
 const KEY = 'co-ty-phu:khoa';
@@ -80,13 +81,15 @@ export async function playOnline(code, app) {
     };
     lobby.querySelectorAll('[data-seat]').forEach((b, i) => {
       const s = room.seats[i];
-      b.dataset.kind = s.kind; b.dataset.mine = i === mine;
+      b.dataset.kind = s.kind; b.dataset.on = i === mine;
       b.disabled = s.kind === 'human';
+      drawSeat(b, i, s.character);
       b.querySelector('em').textContent = what(s, i) + (teams ? ` · ${TEAMS[i % 2]}` : '');
     });
-    lobby.querySelectorAll('[data-rounds]').forEach((b) => { b.disabled = !isHost; b.setAttribute('aria-pressed', +b.dataset.rounds === rounds); });
-    lobby.querySelectorAll('[data-teams]').forEach((b) => { b.disabled = !isHost; b.setAttribute('aria-pressed', !!b.dataset.teams === teams); });
-    lobby.querySelector('[data-tip]').textContent = isHost ? 'Chạm vào quân của Máy để chuyển sang Nghỉ. Bạn bè vào sẽ ngồi thay chỗ Máy.' : 'Chạm vào quân còn trống để đổi quân.';
+    drawCast(lobby, { cast: room.seats.map((s) => s.character), seat: mine, busy: (i) => room.seats[i].kind !== 'none', locked: (i) => room.seats[i].kind === 'human' });
+    markChips(lobby, rounds, teams);
+    lobby.querySelectorAll('.chips button').forEach((b) => { b.disabled = !isHost; });
+    lobby.querySelector('.note').textContent = isHost ? 'Chọn nhân vật của bạn ở dưới. Chạm ghế Máy để cho Nghỉ, bạn bè vào sẽ ngồi thay Máy.' : 'Chọn nhân vật của bạn ở dưới. Chạm ghế còn trống để đổi chỗ.';
     const start = lobby.querySelector('[data-value="start"]');
     start.disabled = !isHost || count < 2;
     start.textContent = isHost ? 'Bắt đầu chơi' : 'Chờ chủ phòng bắt đầu…';
@@ -94,17 +97,18 @@ export async function playOnline(code, app) {
   async function openLobby() {
     const choice = await dialog({
       title: 'Phòng chơi online', band: C.green, wide: true,
-      body: `<div class="invite"><span>Mã phòng</span><strong>${room.code}</strong><button data-share>Gửi lời mời</button></div>
-        <input class="link" readonly hidden value="${linkTo(room.code)}" aria-label="Link mời">
-        <div class="setup">${PLAYERS.map((s, i) => `<button data-seat="${i}" style="--c:${s.color}">${picture(s.id)}<b>${s.name}</b><em></em></button>`).join('')}</div>
-        <p class="center" style="font-size:.9rem;margin-top:.5rem" data-tip></p>
-        <div class="chips lengths">${[[20, '20 vòng'], [30, '30 vòng'], [0, 'Đến khi có người thắng']].map(([r, t]) => `<button data-rounds="${r}">${t}</button>`).join('')}${[['', 'Mỗi người một phe'], ['1', '2 đấu 2']].map(([v, t]) => `<button data-teams="${v}">${t}</button>`).join('')}</div>`,
+      extra: `<div class="invite"><span>Mã phòng</span><strong>${room.code}</strong><button data-share>Gửi lời mời</button></div>`,
+      body: `<input class="link" readonly hidden value="${linkTo(room.code)}" aria-label="Link mời">
+        <div class="setup">${SEATS.map((s, i) => `<button class="card" data-seat="${i}" style="--c:${s.color}">${seatFace}<em></em></button>`).join('')}</div>
+        <p class="note"></p>${castRow()}
+        <div class="chips lengths">${lengthChips()}</div>`,
       buttons: [['start', 'Bắt đầu chơi', true], ['leave', 'Rời phòng']],
       onOpen(el) {
         lobby = el;
-        el.querySelector('.body').onclick = (e) => {
+        el.onclick = (e) => {
           const at = (name) => e.target.closest(`[data-${name}]`)?.dataset[name];
           if (at('share') != null) shareRoom(room.code, el);
+          else if (at('char') != null) send({ t: 'character', id: at('char') });
           else if (at('seat') != null) send(room.host === room.you ? { t: 'option', toggle: +at('seat') } : { t: 'seat', i: +at('seat') });
           else if (at('rounds') != null) send({ t: 'option', rounds: +at('rounds') });
           else if (at('teams') != null) send({ t: 'option', teams: !!at('teams') });
@@ -112,7 +116,7 @@ export async function playOnline(code, app) {
         drawLobby();
       },
     });
-    lobby = null;
+    lobby.onclick = null; lobby = null;
     if (choice === 'leave') leave();
     else send({ t: 'start' });
   }

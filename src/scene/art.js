@@ -4,6 +4,12 @@ export const C = {
   green: '#5FB44E', ink: '#4A3428', sky: '#A9C8C6', wood: '#B87745', pink: '#FF9CC2',
 };
 
+/** Pha hai màu `#RRGGBB`; `k` là phần của màu thứ hai. */
+export function mix(a, b, k) {
+  const at = (hex, i) => parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16);
+  return `#${[0, 1, 2].map((i) => Math.round(at(a, i) * (1 - k) + at(b, i) * k).toString(16).padStart(2, '0')).join('')}`;
+}
+
 function pen(ctx) {
   // sáng ở góc trên trái, tối dần xuống dưới, để hình phẳng trông nổi khối
   const light = ctx.createLinearGradient(20, 0, 62, 100);
@@ -29,7 +35,7 @@ function pen(ctx) {
     line(d, color = C.ink, width = 3) {
       ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke(new Path2D(d)); ctx.restore();
     },
-    /** Mắt to, má hồng, miệng cười; `mouth` là độ cao của miệng. */
+    /** Mắt to, má hồng, miệng cười; `mouth` là độ cao của miệng, null thì không vẽ. */
     face(y, gap, size = 1, mouth = y + 8 * size) {
       for (const s of [-1, 1]) {
         const x = 50 + s * gap;
@@ -37,8 +43,9 @@ function pen(ctx) {
         ctx.fillStyle = '#3A2A24'; ctx.beginPath(); ctx.ellipse(x, y, 4 * size, 5.4 * size, 0, 0, 7); ctx.fill();
         ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(x + 1.4 * size, y - 2 * size, 1.6 * size, 0, 7); ctx.fill();
       }
-      p.line(`M${50 - 5 * size} ${mouth} q${5 * size} ${5 * size} ${10 * size} 0`, '#3A2A24', 2.6 * size);
+      if (mouth != null) p.line(`M${50 - 5 * size} ${mouth} q${5 * size} ${5 * size} ${10 * size} 0`, '#3A2A24', 2.6 * size);
     },
+    shift(x, draw) { ctx.save(); ctx.translate(x, 0); draw(); ctx.restore(); },
     text(s, x, y, size, color) {
       ctx.fillStyle = color; ctx.font = `800 ${size}px "Be Vietnam Pro"`;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(s, x, y);
@@ -96,17 +103,49 @@ const ART = {
   envelope(p) { p.rect(C.red, 22, 8, 56, 84); p.path(C.red, 'M22 8 H78 L50 38Z'); p.circle(C.gold, 50, 56, 15); p.rect(C.red, 45, 51, 10, 10); },
   coin(p) { p.circle(C.gold, 50, 50, 38); p.circle(null, 50, 50, 30); p.rect(C.paper, 39, 39, 22, 22); },
   toy(p) { p.rect(C.wood, 45, 8, 10, 24); p.path(C.red, 'M14 40 Q50 18 86 40 Q80 62 50 84 Q20 62 14 40Z'); p.path(C.gold, 'M17 50 Q50 64 83 50 Q78 60 68 69 Q50 76 32 69 Q22 60 17 50Z'); p.poly(C.ink, 45, 81, 55, 81, 50, 95); },
-  nonla(p) { p.path(C.red, 'M22 98 Q26 80 50 78 Q74 80 78 98Z'); p.circle('#F6C9A0', 50, 58, 25); p.face(60, 10); p.path('#FBE3A2', 'M4 44 Q38 28 50 4 Q62 28 96 44 Q50 58 4 44Z'); p.line('M24 38 Q50 47 76 38 M37 25 Q50 31 63 25', '#D9A552', 3); },
-  xichlo(p) { for (const x of [11, 89]) { p.oval('#5B463C', x, 66, 9, 27); p.oval('#FFE9B0', x, 66, 4.5, 19); p.line(`M${x} 48 V84`, C.ink, 1.6); } p.path('#4C9BE8', 'M20 42 Q18 6 50 6 Q82 6 80 42 Q74 34 65 42 Q57 34 50 42 Q43 34 35 42 Q26 34 20 42Z'); p.line('M37 9 Q31 22 35 38 M63 9 Q69 22 65 38', C.paper, 4); p.line('M24 42 V54 M76 42 V54', C.ink, 3.4); p.path('#FFD25A', 'M28 44 H72 V58 H28Z'); p.path('#2F7BD0', 'M22 54 H78 Q84 54 83 62 L79 86 Q77 93 69 93 H31 Q23 93 21 86 L17 62 Q16 54 22 54Z'); p.face(69, 14, 1.15); },
+  // nhân vật: `c` là màu của người chơi
+  nonla(p, c = '#DB3B2B') { p.path(c, 'M22 98 Q26 80 50 78 Q74 80 78 98Z'); p.circle('#F6C9A0', 50, 58, 25); p.face(60, 10); p.path('#FBE3A2', 'M4 44 Q38 28 50 4 Q62 28 96 44 Q50 58 4 44Z'); p.line('M24 38 Q50 47 76 38 M37 25 Q50 31 63 25', '#D9A552', 3); },
+  xichlo(p, c = '#2369B3') { for (const x of [11, 89]) { p.oval('#5B463C', x, 66, 9, 27); p.oval('#FFE9B0', x, 66, 4.5, 19); p.line(`M${x} 48 V84`, C.ink, 1.6); } p.path(mix(c, '#FFFFFF', 0.32), 'M20 42 Q18 6 50 6 Q82 6 80 42 Q74 34 65 42 Q57 34 50 42 Q43 34 35 42 Q26 34 20 42Z'); p.line('M37 9 Q31 22 35 38 M63 9 Q69 22 65 38', C.paper, 4); p.line('M24 42 V54 M76 42 V54', C.ink, 3.4); p.path('#FFD25A', 'M28 44 H72 V58 H28Z'); p.path(mix(c, '#FFFFFF', 0.1), 'M22 54 H78 Q84 54 83 62 L79 86 Q77 93 69 93 H31 Q23 93 21 86 L17 62 Q16 54 22 54Z'); p.face(69, 14, 1.15); },
   trau(p) { p.path('#FFF0CF', 'M32 34 Q2 34 8 6 Q18 24 40 24Z'); p.path('#FFF0CF', 'M68 34 Q98 34 92 6 Q82 24 60 24Z'); p.oval('#9A8FB4', 14, 46, 13, 8, 0.3); p.oval('#9A8FB4', 86, 46, 13, 8, -0.3); p.path('#9A8FB4', 'M22 44 Q22 18 50 18 Q78 18 78 44 Q80 78 50 88 Q20 78 22 44Z'); p.oval('#D9CFE6', 50, 73, 22, 15); p.face(48, 14, 1.1, 77); p.circle(C.ink, 43, 68, 2); p.circle(C.ink, 57, 68, 2); },
   pho(p) { p.line('M60 34 L86 4 M70 36 L95 10', C.red, 5); p.oval('#E39A45', 50, 38, 41, 13); p.line('M22 38 q8 -7 16 0 t16 0 t16 0', '#FFF4DC', 6); p.oval(C.green, 58, 33, 6, 3); p.oval(C.green, 34, 33, 5, 3); p.path('#FFD25A', 'M8 40 Q50 60 92 40 Q92 82 64 92 H36 Q8 82 8 40Z'); p.line('M9 43 Q50 63 91 43', C.indigo, 5); p.face(69, 14, 1.15); },
+  gatrong(p, c = '#DB3B2B') {
+    p.path('#3F9E58', 'M58 72 Q88 66 84 14 Q64 28 54 54Z'); p.path('#3F86C9', 'M62 78 Q100 74 97 32 Q78 42 60 62Z'); p.path('#E8503F', 'M64 88 Q98 94 99 60 Q82 58 62 74Z');
+    p.path(c, 'M14 98 Q12 62 44 60 Q78 62 76 98Z');
+    p.path(C.red, 'M28 24 Q20 8 31 9 Q35 -1 43 7 Q52 -1 56 9 Q67 8 60 25Z');
+    p.path('#FFD36B', 'M22 40 Q24 17 44 17 Q64 17 66 40 Q68 56 74 68 Q67 78 60 71 Q53 82 44 73 Q35 82 28 71 Q21 78 14 68 Q20 56 22 40Z');
+    p.shift(-6, () => { p.face(40, 11, 1, null); p.path('#FF9A2E', 'M42 47 Q50 41 58 47 Q55 57 50 59 Q45 57 42 47Z'); p.line('M43 48.5 Q50 53 57 48.5', C.ink, 1.8); p.oval(C.red, 46.5, 64, 3.6, 5.6, 0.2); p.oval(C.red, 53.5, 64, 3.6, 5.6, -0.2); });
+  },
+  rua(p, c = '#3A9B48') {
+    for (const s of [-1, 1]) p.oval('#86C95C', 50 + s * 32, 82, 12, 9, s * 0.4);
+    p.path(mix(c, '#FFFFFF', 0.08), 'M7 72 Q8 22 50 22 Q92 22 93 72 Q50 90 7 72Z');
+    p.path(mix(c, '#FFFFFF', 0.36), 'M36 32 H64 L71 47 L60 58 H40 L29 47Z'); p.line('M29 47 L11 55 M71 47 L89 55 M36 32 L29 25 M64 32 L71 25', C.ink, 2.4);
+    p.path(C.pink, 'M50 25 Q28 24 28 10 Q40 10 50 25Z'); p.path(C.pink, 'M50 25 Q72 24 72 10 Q60 10 50 25Z'); p.path('#FFC4DA', 'M50 26 Q38 14 50 1 Q62 14 50 26Z');
+    p.circle('#A5DB73', 50, 70, 25); p.face(68, 11, 1.1);
+  },
+  banhchung(p, c = '#DB3B2B') {
+    for (const s of [-1, 1]) { p.oval('#4B8F3E', 50 + s * 41, 66, 7, 11, s * -0.4); p.oval('#4B8F3E', 50 + s * 16, 94, 11, 5); }
+    p.path('#6DB653', 'M22 20 H78 Q88 20 88 30 V82 Q88 92 78 92 H22 Q12 92 12 82 V30 Q12 20 22 20Z');
+    p.line('M14 44 L36 21 M14 64 L22 56 M86 72 L68 91 M86 50 L80 56', '#4B8F3E', 3);
+    p.line('M27 21 V91 M73 21 V91 M13 37 H87 M13 80 H87', C.ink, 6.4); p.line('M27 21 V91 M73 21 V91 M13 37 H87 M13 80 H87', '#FFF0C4', 3.4);
+    p.path(c, 'M50 19 Q28 2 26 17 Q27 31 50 19Z'); p.path(c, 'M50 19 Q72 2 74 17 Q73 31 50 19Z'); p.circle(mix(c, '#FFFFFF', 0.3), 50, 19, 6);
+    for (let i = 0; i < 5; i++) { const a = i * 1.2566 - 1.57; p.circle('#FF9CC2', 80 + Math.cos(a) * 6.4, 30 + Math.sin(a) * 6.4, 5); } p.circle(C.gold, 80, 30, 3.4);
+    p.face(56, 12, 1.15);
+  },
+  rong(p, c = '#2369B3') {
+    p.path(c, 'M24 98 Q26 82 50 80 Q74 82 76 98Z');
+    p.path('#FF9A3D', 'M26 24 Q8 18 6 32 Q14 34 12 42 Q0 44 3 57 Q12 57 12 64 Q6 72 14 80 Q34 82 34 60Z'); p.path('#FF9A3D', 'M74 24 Q92 18 94 32 Q86 34 88 42 Q100 44 97 57 Q88 57 88 64 Q94 72 86 80 Q66 82 66 60Z');
+    for (const s of [-1, 1]) { const x = (v) => 50 + s * v; p.line(`M${x(14)} 24 Q${x(18)} 12 ${x(27)} 5 M${x(19)} 14 Q${x(14)} 8 ${x(14)} 3`, C.ink, 9.4); p.line(`M${x(14)} 24 Q${x(18)} 12 ${x(27)} 5 M${x(19)} 14 Q${x(14)} 8 ${x(14)} 3`, C.gold, 5); }
+    p.path('#4FC3A4', 'M20 46 Q20 19 50 19 Q80 19 80 46 Q82 76 50 88 Q18 76 20 46Z');
+    p.line('M33 72 Q18 70 12 86 M67 72 Q82 70 88 86', C.ink, 5.6); p.line('M33 72 Q18 70 12 86 M67 72 Q82 70 88 86', C.gold, 2.8);
+    p.oval('#C5F0DC', 50, 72, 22, 14); p.face(47, 14, 1.1, 75); p.circle(C.ink, 43, 67, 2); p.circle(C.ink, 57, 67, 2); p.path('#FFD36B', 'M50 23 Q42 31 50 38 Q58 31 50 23Z');
+  },
 };
 
-export function drawArt(ctx, name, x, y, size) {
+export function drawArt(ctx, name, x, y, size, color) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(size / 100, size / 100);
   ctx.strokeStyle = C.ink; ctx.lineWidth = 2.6; ctx.lineJoin = ctx.lineCap = 'round';
-  ART[name](pen(ctx));
+  ART[name](pen(ctx), color);
   ctx.restore();
 }

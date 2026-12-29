@@ -2,7 +2,7 @@ import '@fontsource/be-vietnam-pro/600.css';
 import '@fontsource/be-vietnam-pro/800.css';
 import './style.css';
 import { TILES } from './data/board.js';
-import { PLAYERS } from './data/players.js';
+import { SEATS, CHARACTERS, seated } from './data/players.js';
 import { Game, RULES } from './game/game.js';
 import { decideAI } from './game/ai.js';
 import { createWorld } from './scene/world.js';
@@ -24,19 +24,19 @@ await Promise.all([600, 800].map((w) => document.fonts.load(`${w} 40px "Be Vietn
 
 let world;
 try {
-  world = createWorld(document.getElementById('scene'), PLAYERS);
+  world = createWorld(document.getElementById('scene'), SEATS.map((_, i) => seated(i, CHARACTERS[i].id)));
 } catch (error) {
   document.body.textContent = 'Không khởi động được đồ họa 3D. Hãy kiểm tra trình duyệt đã bật WebGL.';
   throw error;
 }
-const hud = screen.createHud(PLAYERS);
+const hud = screen.createHud(SEATS);
 let game = null;
 let speed = 1; // chỉ dùng khi kiểm thử
 let picking = null; // đang chọn một ô trên bàn cờ
 let playing = false; // đang trong ván
 let online = null; // phòng online, nếu có
 let countdown = null; // đồng hồ đang hiện: { left, mine }
-PLAYERS.forEach((_, i) => world.placeToken(i, 0));
+SEATS.forEach((_, i) => world.placeToken(i, 0));
 world.onPick = (index) => {
   if (index == null) return;
   if (picking) picking(index);
@@ -144,7 +144,7 @@ const ui = {
   changed() {
     hud.update(game);
     game.deeds.forEach((d, i) => {
-      if (d) world.setTile(i, d.owner && { color: d.owner.color, inkText: d.owner.id === 'pho', houses: d.houses, blackout: d.dark > 0, festival: game.festivalAt(i), rent: game.rentOf(i) });
+      if (d) world.setTile(i, d.owner && { color: d.owner.color, inkText: d.owner.token === 3, houses: d.houses, blackout: d.dark > 0, festival: game.festivalAt(i), rent: game.rentOf(i) });
     });
   },
   async broke(p) {
@@ -170,17 +170,17 @@ async function savedGame() {
   let saved = null;
   try { saved = Game.restore(loadGame(), { ui }); } catch { /* dữ liệu hỏng thì bỏ qua */ }
   if (!saved) return null;
-  for (const p of saved.players) p.color = PLAYERS[p.token].color; // ván lưu trước khi đổi màu
+  for (const p of saved.players) p.color = SEATS[p.token].color; // ván lưu trước khi đổi màu
   saved.teams = isTeamGame(saved);
   return (await screen.askResume(saved)) ? saved : null;
 }
 const isTeamGame = ({ players }) => new Set(players.map((p) => p.team)).size < players.length;
 
 async function newGame() {
-  const choice = await screen.setup(PLAYERS);
+  const choice = await screen.setup();
   if (!choice) return null;
-  const { kinds, maxRounds, teams } = choice;
-  const players = PLAYERS.flatMap((p, token) => (kinds[token] === 'none' ? [] : [{ ...p, token, kind: kinds[token], team: teams ? token % 2 : token }]));
+  const { kinds, cast, maxRounds, teams } = choice;
+  const players = SEATS.flatMap((_, token) => (kinds[token] === 'none' ? [] : [{ ...seated(token, cast[token]), kind: kinds[token], team: teams ? token % 2 : token }]));
   return new Game({ players, ui, maxRounds });
 }
 
@@ -188,7 +188,8 @@ async function newGame() {
 function present(next, me) {
   game = next; botTime = null;
   game.teams = isTeamGame(game); // chỉ để hiện tên đội
-  PLAYERS.forEach((_, i) => world.placeToken(i, 0));
+  for (const p of game.players) world.setCharacter(p.token, p.id);
+  SEATS.forEach((_, i) => world.placeToken(i, 0));
   for (const p of game.players) world.placeToken(p.token, p.position);
   world.showTokens(game.alive.map((p) => p.token));
   world.setTarget(null);
