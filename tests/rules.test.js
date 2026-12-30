@@ -106,8 +106,12 @@ test('bệnh viện: tối đa 3 lượt, trả phí, bảo hiểm hoặc số �
   await game.takeTurn(a); // lượt thứ 3: trả phí và đi 3 ô vào ô thuế
   assert.deepEqual([a.position, a.sick, a.cash], [11, 0, 1930 - 193]);
   await game.visitHospital(a);
-  game.random = dice(2, 2); await game.takeTurn(a); // số đôi: đi 4 ô, không được thêm lượt
-  assert.deepEqual([a.position, a.sick, a.cash], [12, 0, 1737]);
+  game.random = dice(2, 2, 1, 2); await game.takeTurn(a); // số đôi: đi 4 ô rồi được tung tiếp, đi thêm 3 ô
+  assert.deepEqual([a.position, a.sick, a.cash], [15, 0, 1737]);
+  await game.visitHospital(a);
+  game.random = dice(2, 2, 3, 3, 1, 1); await game.takeTurn(a); // lần ra viện cũng tính là một lần đôi: đủ 3 thì vào lại
+  assert.deepEqual([a.position, a.sick], [8, 3]);
+  a.cash = 1737;
   await game.visitHospital(a); choice = 'pay';
   game.random = dice(1, 3); await game.takeTurn(a);
   assert.deepEqual([a.position, a.sick, a.cash], [12, 0, 1667]);

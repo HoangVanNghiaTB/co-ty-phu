@@ -98,15 +98,15 @@ function paintTile(ctx, tile, state, offer) {
   if (state?.festival > 1) { ctx.strokeStyle = '#FFC21F'; ctx.lineWidth = 12; ctx.strokeRect(12, 12, W - 24, H - 24); }
 }
 
-/** Mặt giữa: sơn mài đỏ thẫm với các vành hoa văn trống đồng. */
+/** Mặt giữa: vàng cát dịu, tối hơn các ô một chút cho đỡ chói, có vành hoa văn trống đồng. */
 function drawCenter() {
   const S = 1024;
   const [el, ctx] = canvas(S, S);
   const g = ctx.createRadialGradient(S / 2, S / 2, 60, S / 2, S / 2, S * 0.7);
-  g.addColorStop(0, '#FFF8E0'); g.addColorStop(1, '#FFE8B0');
+  g.addColorStop(0, '#EFDDB4'); g.addColorStop(1, '#E3C78C');
   ctx.fillStyle = g; ctx.fillRect(0, 0, S, S);
   ctx.translate(S / 2, S / 2); ctx.scale(S / 1536, S / 1536);
-  ctx.strokeStyle = ctx.fillStyle = '#F2D08A';
+  ctx.strokeStyle = ctx.fillStyle = '#D4AE66';
   const ring = (r, lw = 5) => { ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.stroke(); };
   const around = (n, fn) => {
     for (let i = 0; i < n; i++) { ctx.save(); ctx.rotate((i / n) * Math.PI * 2); fn(i); ctx.restore(); }

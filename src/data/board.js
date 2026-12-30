@@ -66,7 +66,7 @@ export const groupTiles = (group) => TILES.flatMap((t, i) => (t.group === group 
 
 export const DESCRIPTIONS = {
   start: 'Mỗi lần đi qua hoặc dừng tại đây, bạn nhận 300 tr. Từ vòng 2 của mình thì mua đất kèm nhà phố được. Có nhà phố rồi, đi thêm một vòng quay lại thì xây khách sạn!',
-  hospital: 'Ốm nhẹ thôi! Đầu lượt sau, trả 70 tr để đi ngay, hoặc tung ra số đôi thì ra viện miễn phí. Ở tối đa 3 lượt.',
+  hospital: 'Ốm nhẹ thôi! Đầu lượt sau, trả 70 tr để đi ngay, hoặc tung ra số đôi thì ra viện miễn phí và được tung tiếp. Ở tối đa 3 lượt.',
   park: 'Nhận 30 tr và mở lễ hội tại một thành phố của mình: tiền thuê ở đó nhân đôi. Mở lại đúng chỗ cũ thì nhân 3, nhân 4…',
   airport: 'Lượt sau, trả 150 tr để bay tiến lên đến ô bất kỳ (qua ô bắt đầu vẫn nhận 300 tr), hoặc tung xúc xắc như thường.',
   chance: 'Rút một thẻ Cơ Hội.',

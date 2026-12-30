@@ -1,6 +1,6 @@
 # Kế hoạch: Cờ Tỷ Phú 3D phong cách Việt Nam
 
-Game web 3D, luật nhanh có nhiều cách thắng, 2-4 người chơi chung một máy, chơi online, hoặc đấu với AI, có chế độ 2 đấu 2. Phù hợp cho trẻ em từ khoảng 10 tuổi.
+Game web 3D, luật nhanh có nhiều cách thắng, 2-4 người chơi online, mỗi người một máy, ghế thiếu người thì thêm máy (AI), có chế độ 2 đấu 2. Phù hợp cho trẻ em từ khoảng 10 tuổi.
 
 **Công nghệ:** Three.js + Vite, JavaScript thuần, giao diện HTML/CSS.
 
@@ -37,7 +37,7 @@ Nguyên tắc: **nền quanh bàn trầm cho dịu mắt, bàn cờ và vật th
 ### Thành phần
 
 - **Bàn cờ:** mặt vàng kem in hoa văn trống đồng, viền đỏ san hô, giữa bàn là chùa Một Cột trên hồ sen có cá koi
-- **Quân cờ:** 8 nhân vật để chọn: nón lá, xích lô, trâu, tô phở, gà trống, rùa con, bánh chưng, rồng con (`src/data/players.js`). Ghế quyết định màu và thứ tự đi, nhân vật thì chọn tự do nhưng không trùng nhau; mỗi quân có mặt, dáng đứng và kiểu đi riêng (`src/scene/tokens.js`)
+- **Quân cờ:** 8 nhân vật để chọn: nón lá, xích lô, trâu, tô phở, gà trống, rùa con, bánh chưng, rồng con (`src/data/players.js`). Ghế quyết định màu và thứ tự đi, nhân vật thì chọn tự do, trùng nhau cũng được (khi đó tên trong lời nhắn kèm màu ghế); mỗi quân có mặt, dáng đứng và kiểu đi riêng (`src/scene/tokens.js`)
 - **Công trình:** nhà tranh → nhà ngói → nhà phố → khách sạn (tòa tháp mái cong)
 - **Khung cảnh:** lũy tre, đèn lồng, mây; máy yếu thì tự ngừng chuyển động phụ rồi giảm độ nét
 - **Giao diện:** bảng giấy kem bo tròn, phông Be Vietnam Pro
@@ -99,7 +99,7 @@ Khi ai đó chỉ còn thiếu một ô để thắng ngay, game báo cho mọi 
 | Góc | Tên | Chức năng |
 |---|---|---|
 | 1 | Bắt Đầu Hành Trình | Đi qua hoặc dừng: +300 tr |
-| 2 | Bệnh Viện | Đã đi qua thì lùi lại, chưa qua thì tiến lên, không nhận 300 tr. Đầu lượt sau: trả 70 tr, dùng bảo hiểm, hoặc tung số đôi để ra. Tối đa 3 lượt, lượt thứ 3 trả 70 tr rồi đi tiếp |
+| 2 | Bệnh Viện | Đã đi qua thì lùi lại, chưa qua thì tiến lên, không nhận 300 tr. Đầu lượt sau: trả 70 tr, dùng bảo hiểm, hoặc tung số đôi để ra (đi số ô đó rồi được tung tiếp). Tối đa 3 lượt, lượt thứ 3 trả 70 tr rồi đi tiếp |
 | 3 | Công Viên Thành Phố | +30 tr và mở lễ hội tại một thành phố của mình: thuê ×2. Mở lại đúng chỗ cũ thì ×3, ×4, ×5 |
 | 4 | Sân Bay | Hết lượt. Lượt sau trả 150 tr để bay đến ô bất kỳ, luôn bay theo chiều tiến lên và qua ô bắt đầu vẫn nhận 300 tr, hoặc tung xúc xắc như thường |
 
@@ -159,7 +159,7 @@ src/
 - [x] Lễ hội, bay ở lượt sau, bệnh viện tối đa 3 lượt, thuế theo %
 - [x] Thẻ giữ lại và thẻ hành động
 - [x] Chế độ 2 đấu 2
-- [x] Chọn độ dài ván: 20 vòng, 30 vòng hoặc đến khi có người thắng
+- [x] Chọn độ dài ván: 30, 40, 50 vòng hoặc đến khi có người thắng
 - **Xong khi:** chơi được hết ván theo luật mới
 
 ### Giai đoạn 5: AI
@@ -168,14 +168,14 @@ src/
 
 ### Giai đoạn 6: Hoàn thiện
 - [x] Âm thanh, hiệu ứng (có nút tắt nhạc và tắt tiếng riêng)
-- [x] Lưu và tiếp tục ván (tự lưu ở đầu mỗi lượt, trong trình duyệt)
+- [x] Vào lại ván đang chơi: máy chủ giữ phòng 10 phút khi mọi người đều thoát, màn hình chính có nút vào lại
 - [ ] Tối ưu hiệu năng
 - **Xong khi:** chạy mượt trên Intel Iris Xe
 
 ### Giai đoạn 7: Đồng hồ, tạm dừng, chơi online
 - [x] Mỗi lượt 30 giây suy nghĩ (không tính lúc quân đang đi), tung đôi thì có thêm 30 giây. Hết giờ: chưa tung thì đứng yên, đang chọn thì coi như không chọn
 - [x] Thời gian còn lại là đường sáng chạy quanh bảng tên, ngắn dần, 10 giây cuối chuyển đỏ (trong hộp thoại có thêm số giây); máy cũng có đường này nhưng không bị giới hạn giờ; nút tạm dừng riêng; chuyển sang ứng dụng khác thì tự dừng
-- [x] Chơi online 2-4 người: phòng có mã 6 số và link mời, chỗ trống cho máy chơi
+- [x] Chơi online 2-4 người: phòng có mã 6 số và link mời, ghế để trống, chủ phòng tự thêm hoặc bỏ máy; không còn chơi chung một máy; nhân vật 3D đứng trong 4 ô, bấm mũi tên để đổi (`src/scene/stage.js`)
 - [x] Nút toàn màn hình (Android, iPad, máy tính); iPhone thì hiện cách thêm game ra màn hình chính (`src/fullscreen.js`, `public/`)
 - [x] Mất mạng thì vào lại đúng chỗ, máy chơi giúp trong lúc vắng; chủ phòng mới tạm dừng được
 - **Xong khi:** hai điện thoại ở hai nơi chơi hết một ván

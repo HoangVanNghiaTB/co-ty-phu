@@ -1,6 +1,6 @@
 // Bốn quân cờ kiểu đồ chơi: tròn trịa, mắt to, mỗi quân một dáng đi. Mặt trước hướng về +z.
 import * as THREE from 'three';
-import { mix } from './art.js';
+import { mix, tieColor, bowlColor } from './art.js';
 import { add, mat, bake, hull, box, ball, lathe, cyl, outline, SHARED } from './models.js';
 
 // Vẽ sau cùng (nhóm trong suốt) để không bị nhà cửa che.
@@ -99,7 +99,7 @@ const DESIGNS = {
   trau: {
     hop: 0.36,
     parts: (c) => {
-      const hide = '#9A8FB4', dark = '#6E6488', horn = '#FFF0CF';
+      const hide = '#9A8FB4', dark = '#6E6488', horn = c;
       return [
         ['body', [0, 0, 0], (g) => {
           add(g, ball(0.2, 13), mat(hide), 0, 0.29, -0.06).scale.set(0.98, 0.92, 1.2);
@@ -133,9 +133,9 @@ const DESIGNS = {
     hop: 0.45,
     parts: (c) => [
       ['body', [0, 0, 0], (g) => {
-        for (const s of [-1, 1]) add(g, ball(0.075, 10), mat('#E09B2D'), s * 0.09, 0.075, 0.05).scale.set(1, 0.65, 1.25);
-        add(g, lathe([[0, 0.09], [0.13, 0.09], [0.21, 0.13], [0.262, 0.22], [0.28, 0.36], [0.285, 0.41], [0.262, 0.41], [0.25, 0.34], [0, 0.33]], 20), mat('#FFD868'));
-        add(g, ring(0.274, 0.022), mat('#3E8BD0'), 0, 0.41, 0, Math.PI / 2);
+        for (const s of [-1, 1]) add(g, ball(0.075, 10), mat(bowlColor(c)), s * 0.09, 0.075, 0.05).scale.set(1, 0.65, 1.25);
+        add(g, lathe([[0, 0.09], [0.13, 0.09], [0.21, 0.13], [0.262, 0.22], [0.28, 0.36], [0.285, 0.41], [0.262, 0.41], [0.25, 0.34], [0, 0.33]], 20), mat(bowlColor(c)));
+        add(g, ring(0.274, 0.022), mat(CREAM), 0, 0.41, 0, Math.PI / 2);
         face(g, 0.265, 0.268, { gap: 0.085, r: 0.038, cheeks: 0.155, mouth: 0.042 });
         add(g, cyl(0.255, 0.255, 0.03, 24), mat('#E39A45'), 0, 0.37, 0);
         for (let i = 0; i < 5; i++) add(g, ring(0.07 + i * 0.02, 0.017), mat(CREAM), -0.05 + (i % 2) * 0.06, 0.395 + (i % 2) * 0.012, 0.03, Math.PI / 2);
@@ -220,7 +220,7 @@ const DESIGNS = {
   banhchung: {
     hop: 0.4,
     parts: (c) => {
-      const leaf = '#6DB653', deep = '#4B8F3E', tie = '#FFF0C4';
+      const leaf = '#6DB653', deep = '#4B8F3E', tie = tieColor(c);
       return [
         ['body', [0, 0, 0], (g) => {
           for (const s of [-1, 1]) add(g, ball(0.075, 10), mat(deep), s * 0.1, 0.075, 0.04).scale.set(1, 0.65, 1.25);
@@ -249,7 +249,7 @@ const DESIGNS = {
   rong: {
     hop: 0.52,
     parts: (c) => {
-      const jade = '#4FC3A4', pale = '#C5F0DC', flame = '#FF9A3D';
+      const jade = '#4FC3A4', pale = '#C5F0DC', flame = c, light = mix(c, '#FFFFFF', 0.3);
       return [
         ['body', [0, 0, 0], (g) => {
           for (const s of [-1, 1]) add(g, ball(0.075, 10), mat(jade), s * 0.095, 0.08, 0.05).scale.set(1, 0.75, 1.3);
@@ -264,8 +264,8 @@ const DESIGNS = {
           for (const [x, y, r] of [[0.225, 0.22, 0.05], [0.26, 0.27, 0.036], [0.205, 0.28, 0.032]]) add(g, ball(r, 8), mat(flame), x, y, -0.135).scale.y = 1.4;
         }],
         ['head', [0, 0.41, 0.03], (g) => {
-          // bờm lửa phía sau
-          for (let i = 0; i < 9; i++) { const a = -2.05 + (i / 8) * 4.1; add(g, ball(0.068, 9), mat(i % 2 ? '#FFB84D' : flame), Math.sin(a) * 0.19, 0.12 + Math.cos(a) * 0.165, -0.075, 0, 0, -a).scale.set(0.75, 1.45, 0.7); }
+          // bờm lửa phía sau, cùng màu với đế
+          for (let i = 0; i < 9; i++) { const a = -2.05 + (i / 8) * 4.1; add(g, ball(0.068, 9), mat(i % 2 ? light : flame), Math.sin(a) * 0.19, 0.12 + Math.cos(a) * 0.165, -0.075, 0, 0, -a).scale.set(0.75, 1.45, 0.7); }
           add(g, ball(0.18, 14), mat(jade), 0, 0.12, 0.02).scale.set(1.04, 0.95, 0.95);
           add(g, ball(0.115, 13), mat(pale), 0, 0.04, 0.14).scale.set(1.1, 0.7, 0.8);
           for (const s of [-1, 1]) {

@@ -3,19 +3,16 @@ import '@fontsource/be-vietnam-pro/800.css';
 import './style.css';
 import { TILES } from './data/board.js';
 import { SEATS, CHARACTERS, seated } from './data/players.js';
-import { Game, RULES, drawFirst } from './game/game.js';
-import { decideAI } from './game/ai.js';
+import { RULES } from './game/game.js';
 import { createWorld } from './scene/world.js';
 import * as screen from './ui/hud.js';
 import * as sound from './audio/sound.js';
-import { saveGame, loadGame, clearGame } from './storage.js';
-import { createTimeline, createClock, SKIP } from './game/timeline.js';
+import { createTimeline } from './game/timeline.js';
 import { PACE, TURN_MS, trackCoins } from './game/pace.js';
 import { setupFullscreen, GUIDE } from './fullscreen.js';
 import { playOnline, roomInLink } from './online.js';
 
 const timeline = createTimeline();
-const clock = createClock(timeline, TURN_MS);
 const pause = (ms) => timeline.sleep(ms);
 
 // chữ trên ô được vẽ vào canvas nên phải có phông trước
@@ -34,7 +31,7 @@ let game = null;
 let speed = 1; // chỉ dùng khi kiểm thử
 let picking = null; // đang chọn một ô trên bàn cờ
 let playing = false; // đang trong ván
-let online = null; // phòng online, nếu có
+let online = null; // phòng đang chơi
 let countdown = null; // đồng hồ đang hiện: { left, mine }
 SEATS.forEach((_, i) => world.placeToken(i, 0));
 world.onPick = (index) => {
@@ -107,11 +104,11 @@ const coins = trackCoins(async () => {}); // ở đây chỉ cần biết ai tr�
 let sliding = Promise.resolve(); // xong khi mọi cọc xu đã trượt tới nơi
 const DUST = { build: '#FFC63D', buy: '#FFC63D', takeover: '#FF8585', festival: '#FF9CC2', windy: '#BFE8F5', dim: '#8C7F78', swap: '#7DDDF2' };
 
-/** Thẻ tự đóng sau `ms`, hoặc ngay khi được bấm. */
+/** Thẻ tự đóng sau `ms`; bấm đóng sớm thì vẫn chờ như mọi người. */
 async function fleeting(shown, ms) {
   let open = true;
   shown.then(() => { open = false; });
-  await (online ? pause(ms * speed) : Promise.race([shown, pause(ms * speed)])); // online thì mọi người cùng chờ như nhau
+  await pause(ms * speed);
   if (open) screen.abandon();
 }
 
@@ -120,8 +117,7 @@ const ui = {
   turn(p) {
     ui.current = p; botTime?.cancel(); botTime = null;
     world.setActive(p.token); hud.setActive(p);
-    if (!online) { clock.reset(); saveGame(game); }
-    if (online ? online.isMe(p) : p.kind === 'human') sound.play('turn');
+    if (online.isMe(p)) sound.play('turn');
   },
   /** Bốc thăm người đi đầu: khung sáng chạy qua các bảng tên, chậm dần rồi dừng ở `p`. */
   async first(p) {
@@ -166,9 +162,7 @@ const ui = {
   async card(p, deck, text) {
     sound.play('card');
     const from = world.takeCard(deck);
-    if (!online && p.kind === 'human' && clock.left > 0) {
-      if ((await clock.wait(() => screen.showCard(p, deck, text, from))) === SKIP) abandon();
-    } else await fleeting(screen.showCard(p, deck, text, from, true), PACE.card);
+    await fleeting(screen.showCard(p, deck, text, from, true), PACE.card);
     world.returnCards();
   },
   changed() {
@@ -183,39 +177,11 @@ const ui = {
     world.showTokens(game.alive.map((o) => o.token));
     await fleeting(screen.showNote('Hết tiền, nghỉ chơi', 'Bạn đã chơi rất hay! Ván sau mình gỡ lại nhé.', p, p.id), PACE.broke);
   },
-  async decide(p, type, data) {
-    if (p.kind !== 'human') {
-      const choice = decideAI(game, p, type, data);
-      if (type !== 'raise') await pause(PACE.think * speed);
-      return choice;
-    }
-    if (type === 'turn' && data.again && clock.left > 0) clock.reset(); // tung đôi thì có thêm 30 giây
-    const choice = await clock.wait(() => HUMAN[type](p, data));
-    if (choice === SKIP) abandon();
-    return choice;
-  },
 };
 
-/** Ván đã lưu nếu người chơi muốn chơi tiếp, không thì null. */
-async function savedGame() {
-  let saved = null;
-  try { saved = Game.restore(loadGame(), { ui }); } catch { /* dữ liệu hỏng thì bỏ qua */ }
-  if (!saved) return null;
-  for (const p of saved.players) p.color = SEATS[p.token].color; // ván lưu trước khi đổi màu
-  saved.teams = isTeamGame(saved);
-  return (await screen.askResume(saved)) ? saved : null;
-}
 const isTeamGame = ({ players }) => new Set(players.map((p) => p.team)).size < players.length;
 
-async function newGame() {
-  const choice = await screen.setup();
-  if (!choice) return null;
-  const { kinds, cast, maxRounds, teams } = choice;
-  const players = SEATS.flatMap((_, token) => (kinds[token] === 'none' ? [] : [{ ...seated(token, cast[token]), kind: kinds[token], team: teams ? token % 2 : token }]));
-  return new Game({ players, ui, maxRounds, first: drawFirst(players) });
-}
-
-/** Bày bàn cờ theo đúng trạng thái của `next`. `me` là chỗ ngồi của mình khi chơi online. */
+/** Bày bàn cờ theo đúng trạng thái của `next`. `me` là chỗ ngồi của mình. */
 function present(next, me) {
   game = next; botTime = null; sliding = Promise.resolve();
   game.teams = isTeamGame(game); // chỉ để hiện tên đội
@@ -247,26 +213,12 @@ function freeze(on) {
   if (!on) screen.closePause();
 }
 
-async function pauseLocal() {
-  if (timeline.paused) return;
-  freeze(true);
-  const choice = await screen.openPause({ title: 'Tạm dừng', text: 'Nghỉ một chút nhé! Đồng hồ cũng dừng rồi.', buttons: [['go', 'Chơi tiếp', true], ['quit', 'Ra màn hình chính']] });
-  if (choice === 'quit') location.assign(location.pathname); // ván đã tự lưu ở đầu lượt
-  else freeze(false);
-}
-document.addEventListener('click', (e) => { if (e.target.closest('.pause')) { if (online) online.pressPause(); else pauseLocal(); } });
-setupFullscreen(async () => {
-  const hold = playing && !online && !timeline.paused; // đọc hướng dẫn thì không mất giờ
-  if (hold) freeze(true);
-  await screen.openPause(GUIDE);
-  if (hold) freeze(false);
-});
-// chuyển sang ứng dụng khác thì tự dừng, kẻo mất lượt oan
-document.addEventListener('visibilitychange', () => { if (document.hidden && playing && !online) pauseLocal(); });
+document.addEventListener('click', (e) => { if (e.target.closest('.pause')) online?.pressPause(); });
+setupFullscreen(() => screen.openPause(GUIDE));
 
 // máy không bị giới hạn giờ, nhưng đường sáng quanh tên vẫn chạy suốt lượt như mọi người (không xuống tới mức báo động)
 let botTime = null;
-const isBot = (p) => p.kind !== 'human' || online?.isAway(p);
+const isBot = (p) => p.kind !== 'human' || online.isAway(p);
 function botLeft() {
   if (!playing || !ui.current || !isBot(ui.current)) return null;
   botTime ??= timeline.timer(TURN_MS, () => {});
@@ -275,7 +227,7 @@ function botLeft() {
 
 let beeped = null;
 setInterval(() => {
-  const shown = online ? countdown : clock.running ? { left: clock.left, mine: true } : null;
+  const shown = countdown;
   const seconds = shown && Math.ceil(shown.left / 1000);
   screen.showClock(playing, seconds);
   const left = shown?.left ?? botLeft();
@@ -283,25 +235,6 @@ setInterval(() => {
   if (shown?.mine && seconds > 0 && seconds <= 5 && seconds !== beeped && !timeline.paused) sound.play('tap');
   beeped = seconds;
 }, 200);
-
-async function play() {
-  const enterRoom = (code) => playOnline(code, {
-    world, hud, ui, timeline, present, abandon, freeze, celebrate,
-    answer: (p, type, data) => HUMAN[type](p, data),
-    get game() { return game; }, set game(g) { g.teams = game.teams; game = g; },
-    set online(o) { online = o; }, set playing(on) { playing = on; }, set countdown(c) { countdown = c; },
-    set speed(s) { speed = s; world.timeScale = 1 / s; },
-  });
-  if (roomInLink()) return enterRoom(roomInLink());
-  for (let next = await savedGame(); ; next = null) {
-    const chosen = next ?? (await newGame());
-    if (!chosen) return enterRoom(null);
-    present(chosen);
-    const ranking = await game.run();
-    clearGame();
-    await celebrate(ranking);
-  }
-}
 
 for (const button of document.querySelectorAll('#sound button')) {
   const show = (on) => button.setAttribute('aria-pressed', on);
@@ -311,4 +244,10 @@ for (const button of document.querySelectorAll('#sound button')) {
 document.addEventListener('click', (e) => { if (e.target.closest('button')) sound.play('tap'); });
 
 if (import.meta.env.DEV) window.game = { world, get state() { return game; }, set speed(s) { speed = s; } };
-play();
+playOnline(roomInLink(), {
+  world, hud, ui, timeline, present, abandon, freeze, celebrate,
+  answer: (p, type, data) => HUMAN[type](p, data),
+  get game() { return game; }, set game(g) { g.teams = game.teams; game = g; },
+  set online(o) { online = o; }, set playing(on) { playing = on; }, set countdown(c) { countdown = c; },
+  set speed(s) { speed = s; world.timeScale = 1 / s; },
+});

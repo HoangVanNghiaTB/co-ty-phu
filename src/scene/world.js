@@ -124,7 +124,7 @@ export function createWorld(container, players) {
   marker.visible = false; // chỉ hiện khi đã có người đi
   scene.add(marker);
   let active = 0;
-  const api = { timeScale: 1, frozen: false }; // tốc độ chuyển động, và có đang tạm dừng không
+  const api = { timeScale: 1, frozen: false, resting: false }; // tốc độ chuyển động, có đang tạm dừng, có đang nằm sau phòng chờ không
 
   // ---- chỗ đứng ----
   const standing = players.map(() => null); // ô mỗi quân đang đứng, null khi đang di chuyển
@@ -411,7 +411,7 @@ export function createWorld(container, players) {
   let frame = 0;
   renderer.setAnimationLoop((now) => {
     // đứng yên thì vẽ nửa số khung hình cho đỡ tốn pin
-    if (!running.size && frame++ % 2) return;
+    if (!running.size && frame++ % (api.resting ? 12 : 2)) return;
     timer.update(now);
     const gap = timer.getDelta(), dt = Math.min(gap, 0.05) * (api.frozen ? 0 : api.timeScale);
     if (running.size && !document.hidden) watchSpeed(gap);

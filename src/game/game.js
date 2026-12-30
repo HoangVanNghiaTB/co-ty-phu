@@ -18,6 +18,9 @@ const FIRST_LAP = 2; // vòng đầu chỉ xây được đến nhà ngói
 const TIME_UP = 'Hết giờ mất rồi, mình đứng yên lượt này nhé!';
 const half = (n) => Math.ceil(n / 2);
 
+/** Các độ dài ván được chọn, tính bằng vòng; 0 là chơi đến khi có người thắng. */
+export const LENGTHS = [30, 40, 50, 0];
+
 /** Bốc thăm số thứ tự người đi đầu. */
 export const drawFirst = (players) => Math.floor(Math.random() * players.length);
 
@@ -233,13 +236,19 @@ export class Game {
   async takeTurn(p) {
     this.ui.turn(p);
     const ticket = p.flying;
+    let doubles = 0;
     if (p.sick) {
-      if (!(await this.leaveHospital(p))) return;
+      const out = await this.leaveHospital(p);
+      if (!out) return;
+      if (out === 'double') { // đã đi xong số ô vừa tung, giờ được tung tiếp như mọi lần ra đôi
+        doubles = 1;
+        if (!(await this.goAgain(p))) return;
+      }
     } else if (p.flying) {
       p.flying = false;
       if (await this.fly(p)) return;
     }
-    for (let doubles = 0; ;) {
+    for (;;) {
       if ((await this.ui.decide(p, 'turn', { again: doubles > 0 })) === SKIP) {
         if (!doubles) p.flying = ticket; // chưa kịp bay thì lượt sau vẫn được bay
         return this.ui.say(TIME_UP);
@@ -253,10 +262,16 @@ export class Game {
         return;
       }
       await this.advance(p, values[0] + values[1]);
-      if (this.over || p.out || p.sick || p.flying || !isDouble) return;
-      await this.ui.settle();
-      await this.ui.say('Tung được đôi, mình đi thêm lượt nữa!');
+      if (!isDouble || !(await this.goAgain(p))) return;
     }
+  }
+
+  /** Vừa đi xong một lần tung đôi: trả về true nếu được tung tiếp. */
+  async goAgain(p) {
+    if (this.over || p.out || p.sick || p.flying) return false;
+    await this.ui.settle();
+    await this.ui.say('Tung được đôi, mình đi thêm lượt nữa!');
+    return true;
   }
 
   async advance(p, steps) {
@@ -423,7 +438,7 @@ export class Game {
     return this.ui.say('Ốm nhẹ thôi, mình nghỉ ở bệnh viện một chút.');
   }
 
-  /** Đầu lượt trong bệnh viện. Trả về true nếu ra viện và được chơi lượt bình thường. */
+  /** Đầu lượt trong bệnh viện. Trả về true nếu ra viện và được chơi lượt bình thường, 'double' nếu ra bằng số đôi (đã đi xong số ô đó). */
   async leaveHospital(p) {
     const fee = RULES.hospitalFee;
     const options = [...(p.cards.insurance ? ['insurance'] : []), ...(p.cash >= fee ? ['pay'] : []), 'roll'];
@@ -457,7 +472,7 @@ export class Game {
     }
     p.sick = 0;
     await this.advance(p, a + b);
-    return false;
+    return a === b && 'double';
   }
 
   /** Lượt sau khi đến sân bay. Trả về true nếu đã bay (thay cho tung xúc xắc). */

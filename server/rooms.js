@@ -1,9 +1,9 @@
 // Phòng chơi online. Máy chủ giữ ván và chạy luật; trình duyệt chỉ hiện hình và gửi lựa chọn.
 import { randomInt } from 'node:crypto';
 import { WebSocketServer } from 'ws';
-import { Game, drawFirst } from '../src/game/game.js';
+import { Game, LENGTHS, drawFirst } from '../src/game/game.js';
 import { decideAI } from '../src/game/ai.js';
-import { SEATS, CHARACTERS, seated, isCharacter } from '../src/data/players.js';
+import { SEATS, CHARACTERS, seated, tellApart, isCharacter } from '../src/data/players.js';
 import { createTimeline, createClock } from '../src/game/timeline.js';
 import { PACE, TURN_MS, trackCoins } from '../src/game/pace.js';
 
@@ -23,8 +23,9 @@ const later = (ms, run) => { const id = setTimeout(run, ms); id.unref?.(); retur
 
 class Room {
   constructor(code, options, close) {
-    Object.assign(this, { code, options, close, host: 0, rounds: 30, teams: false, playing: false, asked: 0, pending: null });
-    this.seats = SEATS.map((_, i) => ({ character: CHARACTERS[i].id, kind: 'ai', key: null, socket: null, timer: null }));
+    Object.assign(this, { code, options, close, host: 0, rounds: LENGTHS[0], teams: false, playing: false, asked: 0, pending: null });
+    // kind là ghế không có người thì sao: 'none' là để trống, 'ai' là máy ngồi
+    this.seats = SEATS.map((_, i) => ({ character: CHARACTERS[i].id, kind: 'none', key: null, socket: null, timer: null }));
   }
 
   // ---- gửi đi ----
@@ -51,7 +52,7 @@ class Room {
     let seat = this.seats.find((s) => s.key === key) ?? this.seats.find((s) => s.key && s.key === spare && !s.socket);
     if (!seat) {
       if (this.playing) return 'Phòng này đang chơi rồi. Chờ ván sau nhé!';
-      seat = this.seats.find((s) => !s.key);
+      seat = this.seats.find((s) => !s.key && s.kind === 'none') ?? this.seats.find((s) => !s.key); // hết ghế trống thì ngồi thay máy
       if (!seat) return 'Phòng này đã đủ 4 người rồi.';
     }
     if (seat.socket && seat.socket !== socket) seat.socket.close(4001, 'opened elsewhere');
@@ -86,11 +87,11 @@ class Room {
     if (next >= 0) this.host = next;
   }
 
-  /** Rời hẳn phòng: máy chơi tiếp chỗ đó. */
+  /** Rời hẳn phòng: đang chơi thì máy chơi tiếp chỗ đó, chưa chơi thì ghế để trống. */
   leave(seat) {
     clearTimeout(seat.timer);
     this.passHost(seat);
-    Object.assign(seat, { key: null, socket: null, kind: 'ai' });
+    Object.assign(seat, { key: null, socket: null, kind: this.playing || this.teams ? 'ai' : 'none' });
     if (!this.people.length) return this.destroy();
     if (this.playing) {
       const p = this.game.players.find((o) => o.token === this.seats.indexOf(seat));
@@ -123,30 +124,29 @@ class Room {
         this.timeline.pause(m.on);
         return this.broadcast({ t: 'pause', on: m.on });
       }
-      case 'seat': { // đổi sang ghế khác còn trống
+      case 'seat': { // đổi sang ghế trống, hoặc đổi chỗ với máy
         const to = this.seats[m.i];
         if (this.playing || !Number.isInteger(m.i) || !to || to.key) return;
         if (isHost) this.host = m.i;
         [to.character, seat.character] = [seat.character, to.character]; // nhân vật đi theo người
         Object.assign(to, { key: seat.key, socket: seat.socket });
-        Object.assign(seat, { key: null, socket: null });
+        Object.assign(seat, { key: null, socket: null, kind: to.kind });
         return this.announce();
       }
-      case 'character': { // đang ở ghế của Máy thì đổi cho nhau, của người khác thì thôi
+      case 'character': { // `i` là ghế máy mà chủ phòng chọn giúp; nhiều ghế được dùng chung một nhân vật
         if (this.playing || !isCharacter(m.id)) return;
-        const other = this.seats.find((s) => s.character === m.id);
-        if (other?.key) return;
-        if (other) other.character = seat.character;
-        seat.character = m.id;
+        const chair = Number.isInteger(m.i) ? this.seats[m.i] : seat;
+        if (!chair || (chair !== seat && (!isHost || chair.key || chair.kind !== 'ai'))) return;
+        chair.character = m.id;
         return this.announce();
       }
       case 'option': {
         if (this.playing || !isHost) return;
-        if ([0, 20, 30].includes(m.rounds)) this.rounds = m.rounds;
+        if (LENGTHS.includes(m.rounds)) this.rounds = m.rounds;
         if (typeof m.teams === 'boolean') this.teams = m.teams;
         const other = Number.isInteger(m.toggle) && this.seats[m.toggle];
         if (other && !other.key) other.kind = other.kind === 'ai' ? 'none' : 'ai';
-        if (this.teams) for (const s of this.seats) s.kind = 'ai';
+        if (this.teams) for (const s of this.seats) s.kind = 'ai'; // 2 đấu 2 thì phải đủ 4 ghế
         return this.announce();
       }
       case 'start': if (!this.playing && isHost) this.start();
@@ -155,11 +155,11 @@ class Room {
 
   // ---- ván chơi ----
   start() {
-    const players = SEATS.flatMap((_, token) => {
+    const players = tellApart(SEATS.flatMap((_, token) => {
       const s = this.seats[token];
       if (!s.key && s.kind === 'none') return [];
       return [{ ...seated(token, s.character), kind: s.key ? 'human' : 'ai', team: this.teams ? token % 2 : token }];
-    });
+    }));
     if (players.length < 2) return;
     this.timeline = createTimeline();
     this.clock = createClock(this.timeline, this.options.turnMs);

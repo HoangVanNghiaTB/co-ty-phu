@@ -10,6 +10,12 @@ export function mix(a, b, k) {
   return `#${[0, 1, 2].map((i) => Math.round(at(a, i) * (1 - k) + at(b, i) * k).toString(16).padStart(2, '0')).join('')}`;
 }
 
+/** Màu lạt buộc bánh chưng: ghế xanh lá thì đậm hơn để không chìm vào lá dong. */
+export const tieColor = (c) => (c === '#3A9B48' ? '#17602B' : c);
+
+/** Màu men ngoài tô phở: cùng màu với đế nhưng sẫm hơn. */
+export const bowlColor = (c) => mix(c, '#2E1A16', 0.28);
+
 function pen(ctx) {
   // sáng ở góc trên trái, tối dần xuống dưới, để hình phẳng trông nổi khối
   const light = ctx.createLinearGradient(20, 0, 62, 100);
@@ -106,8 +112,8 @@ const ART = {
   // nhân vật: `c` là màu của người chơi
   nonla(p, c = '#DB3B2B') { p.path(c, 'M22 98 Q26 80 50 78 Q74 80 78 98Z'); p.circle('#F6C9A0', 50, 58, 25); p.face(60, 10); p.path('#FBE3A2', 'M4 44 Q38 28 50 4 Q62 28 96 44 Q50 58 4 44Z'); p.line('M24 38 Q50 47 76 38 M37 25 Q50 31 63 25', '#D9A552', 3); },
   xichlo(p, c = '#2369B3') { for (const x of [11, 89]) { p.oval('#5B463C', x, 66, 9, 27); p.oval('#FFE9B0', x, 66, 4.5, 19); p.line(`M${x} 48 V84`, C.ink, 1.6); } p.path(mix(c, '#FFFFFF', 0.32), 'M20 42 Q18 6 50 6 Q82 6 80 42 Q74 34 65 42 Q57 34 50 42 Q43 34 35 42 Q26 34 20 42Z'); p.line('M37 9 Q31 22 35 38 M63 9 Q69 22 65 38', C.paper, 4); p.line('M24 42 V54 M76 42 V54', C.ink, 3.4); p.path('#FFD25A', 'M28 44 H72 V58 H28Z'); p.path(mix(c, '#FFFFFF', 0.1), 'M22 54 H78 Q84 54 83 62 L79 86 Q77 93 69 93 H31 Q23 93 21 86 L17 62 Q16 54 22 54Z'); p.face(69, 14, 1.15); },
-  trau(p) { p.path('#FFF0CF', 'M32 34 Q2 34 8 6 Q18 24 40 24Z'); p.path('#FFF0CF', 'M68 34 Q98 34 92 6 Q82 24 60 24Z'); p.oval('#9A8FB4', 14, 46, 13, 8, 0.3); p.oval('#9A8FB4', 86, 46, 13, 8, -0.3); p.path('#9A8FB4', 'M22 44 Q22 18 50 18 Q78 18 78 44 Q80 78 50 88 Q20 78 22 44Z'); p.oval('#D9CFE6', 50, 73, 22, 15); p.face(48, 14, 1.1, 77); p.circle(C.ink, 43, 68, 2); p.circle(C.ink, 57, 68, 2); },
-  pho(p) { p.line('M60 34 L86 4 M70 36 L95 10', C.red, 5); p.oval('#E39A45', 50, 38, 41, 13); p.line('M22 38 q8 -7 16 0 t16 0 t16 0', '#FFF4DC', 6); p.oval(C.green, 58, 33, 6, 3); p.oval(C.green, 34, 33, 5, 3); p.path('#FFD25A', 'M8 40 Q50 60 92 40 Q92 82 64 92 H36 Q8 82 8 40Z'); p.line('M9 43 Q50 63 91 43', C.indigo, 5); p.face(69, 14, 1.15); },
+  trau(p, c = '#3A9B48') { p.path(c, 'M32 34 Q2 34 8 6 Q18 24 40 24Z'); p.path(c, 'M68 34 Q98 34 92 6 Q82 24 60 24Z'); p.oval('#9A8FB4', 14, 46, 13, 8, 0.3); p.oval('#9A8FB4', 86, 46, 13, 8, -0.3); p.path('#9A8FB4', 'M22 44 Q22 18 50 18 Q78 18 78 44 Q80 78 50 88 Q20 78 22 44Z'); p.oval('#D9CFE6', 50, 73, 22, 15); p.face(48, 14, 1.1, 77); p.circle(C.ink, 43, 68, 2); p.circle(C.ink, 57, 68, 2); },
+  pho(p, c = '#F5B31F') { p.line('M60 34 L86 4 M70 36 L95 10', C.red, 5); p.oval('#E39A45', 50, 38, 41, 13); p.line('M22 38 q8 -7 16 0 t16 0 t16 0', '#FFF4DC', 6); p.oval(C.green, 58, 33, 6, 3); p.oval(C.green, 34, 33, 5, 3); p.path(bowlColor(c), 'M8 40 Q50 60 92 40 Q92 82 64 92 H36 Q8 82 8 40Z'); p.line('M9 43 Q50 63 91 43', '#FFF4DC', 5); p.face(69, 14, 1.15); },
   gatrong(p, c = '#DB3B2B') {
     p.path('#3F9E58', 'M58 72 Q88 66 84 14 Q64 28 54 54Z'); p.path('#3F86C9', 'M62 78 Q100 74 97 32 Q78 42 60 62Z'); p.path('#E8503F', 'M64 88 Q98 94 99 60 Q82 58 62 74Z');
     p.path(c, 'M14 98 Q12 62 44 60 Q78 62 76 98Z');
@@ -126,14 +132,14 @@ const ART = {
     for (const s of [-1, 1]) { p.oval('#4B8F3E', 50 + s * 41, 66, 7, 11, s * -0.4); p.oval('#4B8F3E', 50 + s * 16, 94, 11, 5); }
     p.path('#6DB653', 'M22 20 H78 Q88 20 88 30 V82 Q88 92 78 92 H22 Q12 92 12 82 V30 Q12 20 22 20Z');
     p.line('M14 44 L36 21 M14 64 L22 56 M86 72 L68 91 M86 50 L80 56', '#4B8F3E', 3);
-    p.line('M27 21 V91 M73 21 V91 M13 37 H87 M13 80 H87', C.ink, 6.4); p.line('M27 21 V91 M73 21 V91 M13 37 H87 M13 80 H87', '#FFF0C4', 3.4);
+    p.line('M27 21 V91 M73 21 V91 M13 37 H87 M13 80 H87', C.ink, 6.4); p.line('M27 21 V91 M73 21 V91 M13 37 H87 M13 80 H87', tieColor(c), 3.4);
     p.path(c, 'M50 19 Q28 2 26 17 Q27 31 50 19Z'); p.path(c, 'M50 19 Q72 2 74 17 Q73 31 50 19Z'); p.circle(mix(c, '#FFFFFF', 0.3), 50, 19, 6);
     for (let i = 0; i < 5; i++) { const a = i * 1.2566 - 1.57; p.circle('#FF9CC2', 80 + Math.cos(a) * 6.4, 30 + Math.sin(a) * 6.4, 5); } p.circle(C.gold, 80, 30, 3.4);
     p.face(56, 12, 1.15);
   },
   rong(p, c = '#2369B3') {
     p.path(c, 'M24 98 Q26 82 50 80 Q74 82 76 98Z');
-    p.path('#FF9A3D', 'M26 24 Q8 18 6 32 Q14 34 12 42 Q0 44 3 57 Q12 57 12 64 Q6 72 14 80 Q34 82 34 60Z'); p.path('#FF9A3D', 'M74 24 Q92 18 94 32 Q86 34 88 42 Q100 44 97 57 Q88 57 88 64 Q94 72 86 80 Q66 82 66 60Z');
+    p.path(mix(c, '#FFFFFF', 0.12), 'M26 24 Q8 18 6 32 Q14 34 12 42 Q0 44 3 57 Q12 57 12 64 Q6 72 14 80 Q34 82 34 60Z'); p.path(mix(c, '#FFFFFF', 0.12), 'M74 24 Q92 18 94 32 Q86 34 88 42 Q100 44 97 57 Q88 57 88 64 Q94 72 86 80 Q66 82 66 60Z');
     for (const s of [-1, 1]) { const x = (v) => 50 + s * v; p.line(`M${x(14)} 24 Q${x(18)} 12 ${x(27)} 5 M${x(19)} 14 Q${x(14)} 8 ${x(14)} 3`, C.ink, 9.4); p.line(`M${x(14)} 24 Q${x(18)} 12 ${x(27)} 5 M${x(19)} 14 Q${x(14)} 8 ${x(14)} 3`, C.gold, 5); }
     p.path('#4FC3A4', 'M20 46 Q20 19 50 19 Q80 19 80 46 Q82 76 50 88 Q18 76 20 46Z');
     p.line('M33 72 Q18 70 12 86 M67 72 Q82 70 88 86', C.ink, 5.6); p.line('M33 72 Q18 70 12 86 M67 72 Q82 70 88 86', C.gold, 2.8);

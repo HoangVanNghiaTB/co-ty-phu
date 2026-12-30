@@ -22,10 +22,7 @@ export const isCharacter = (id) => !!find(id);
 
 /** Người chơi ngồi chỗ `token` với nhân vật `id`. */
 export const seated = (token, id) => ({ id, name: find(id).name, color: SEATS[token].color, token });
+export const characterName = (id) => find(id).name;
 
-/** Cho chỗ `seat` dùng nhân vật `id`; ai đang giữ nhân vật đó thì nhận lại nhân vật cũ, nên không bao giờ trùng nhau. */
-export function swapCharacter(cast, seat, id) {
-  const other = cast.indexOf(id);
-  if (other >= 0) cast[other] = cast[seat];
-  cast[seat] = id;
-}
+/** Nhiều người cùng chọn một nhân vật thì tên kèm màu ghế, để lời nhắn trong ván khỏi lẫn: "Trâu đỏ", "Trâu vàng". */
+export const tellApart = (players) => players.map((p) => (players.filter((o) => o.id === p.id).length < 2 ? p : { ...p, name: `${p.name} ${SEATS[p.token].name.toLowerCase()}` }));

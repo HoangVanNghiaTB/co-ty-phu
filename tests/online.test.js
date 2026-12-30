@@ -59,8 +59,10 @@ test('online: tạo phòng, bạn vào bằng mã, chơi hết ván và mọi ng
   b.send({ t: 'seat', i: 3 });
   await until(() => b.room.you === 3, 'đổi quân');
   assert.deepEqual([b.room.playing, b.room.rounds], [false, 30]);
-  a.send({ t: 'option', rounds: 20 }); a.send({ t: 'option', toggle: 1 });
-  await until(() => b.room.rounds === 20 && b.room.seats[1].kind === 'none', 'đổi luật');
+  a.send({ t: 'option', rounds: 50 }); a.send({ t: 'option', rounds: 20 }); // 20 vòng không còn được chọn
+  assert.deepEqual(b.room.seats.map((s) => s.kind), ['human', 'none', 'none', 'human']); // ghế để trống tới khi chủ phòng thêm máy
+  b.send({ t: 'option', toggle: 1 }); a.send({ t: 'option', toggle: 2 });
+  await until(() => b.room.rounds === 50 && b.room.seats[2].kind === 'ai', 'đổi luật');
   a.send({ t: 'start' });
   await until(() => a.end && b.end, 'hết ván');
   assert.deepEqual(a.end, b.end);
@@ -86,7 +88,7 @@ test('online: hết giờ thì mất lượt, đứng yên', async (t) => {
   const { port, hub } = await start(t, { turnMs: 60 });
   const a = await guest(port, { t: 'create' }, { play: false });
   const b = await guest(port, { t: 'join', code: a.room.code }, { play: false });
-  a.send({ t: 'option', toggle: 2 }); a.send({ t: 'option', toggle: 3 }); a.send({ t: 'start' });
+  a.send({ t: 'start' });
   await until(() => a.state?.round >= 3, 'qua 2 vòng');
   assert.deepEqual(a.state.players.map((p) => [p.position, p.cash]), [[0, 2000], [0, 2000]]);
   assert.ok(b.all.some((m) => m.name === 'say' && /Hết giờ/.test(m.args[0])));
@@ -98,6 +100,7 @@ test('online: tạm dừng chỉ chủ phòng bấm được, mất mạng vào 
   const a = await guest(port, { t: 'create' }, { play: false });
   const { code } = a.room;
   let b = await guest(port, { t: 'join', code }, { play: false });
+  a.send({ t: 'option', toggle: 2 }); a.send({ t: 'option', toggle: 3 });
   a.send({ t: 'start' });
   await until(() => a.asks === 1, 'tới lượt chủ phòng');
   const room = hub.rooms.get(code);
@@ -141,7 +144,7 @@ test('online: chủ phòng vắng lâu thì người khác lên thay, phòng tr�
   const a = await guest(port, { t: 'create' });
   const b = await guest(port, { t: 'join', code: a.room.code });
   a.ws.terminate();
-  await until(() => b.room.host === 1 && b.room.seats[0].kind === 'ai', 'đổi chủ phòng');
+  await until(() => b.room.host === 1 && b.room.seats[0].kind === 'none', 'đổi chủ phòng');
   b.ws.terminate();
   await until(() => !hub.rooms.size, 'đóng phòng');
 });
@@ -150,7 +153,9 @@ test('online: dữ liệu bậy không làm sập máy chủ', async (t) => {
   const { port } = await start(t);
   const a = await guest(port, { t: 'create' }, { play: false });
   for (const m of ['', '{', 'null', '[]', '1', '{"t":"seat","i":"length"}', '{"t":"seat","i":"__proto__"}', '{"t":"option","toggle":"length"}', '{"t":"option","rounds":"abc","teams":1}', '{"t":"pause","on":true}', '{"t":"answer","id":1}']) a.ws.send(m);
-  a.send({ t: 'start' });
+  a.send({ t: 'start' }); await pause(50);
+  assert.equal(a.room.playing, false); // một mình thì chưa chơi được
+  a.send({ t: 'option', toggle: 1 }); a.send({ t: 'start' });
   await until(() => a.asks === 1, 'vẫn bắt đầu được');
   const ask = a.all.find((m) => m.t === 'ask');
   a.send({ t: 'answer', id: ask.id + 5, value: 1 });
@@ -167,24 +172,47 @@ test('online: dữ liệu bậy không làm sập máy chủ', async (t) => {
   assert.ok((await guest(port, { t: 'create' })).room);
 });
 
-test('online: chọn nhân vật, không trùng nhau, đổi ghế thì nhân vật đi theo', async (t) => {
+test('online: chọn nhân vật, trùng nhau được, đổi ghế thì nhân vật đi theo', async (t) => {
   const { port } = await start(t);
   const a = await guest(port, { t: 'create' }, { play: false });
   const b = await guest(port, { t: 'join', code: a.room.code }, { play: false });
+  a.send({ t: 'option', toggle: 2 }); a.send({ t: 'option', toggle: 3 });
   const cast = () => a.room.seats.map((s) => s.character);
   assert.deepEqual(cast(), ['nonla', 'xichlo', 'trau', 'pho']);
-  a.send({ t: 'character', id: 'rong' });
-  await until(() => cast()[0] === 'rong', 'chọn nhân vật chưa ai dùng');
-  b.send({ t: 'character', id: 'rong' }); b.send({ t: 'character', id: '__proto__' }); b.send({ t: 'character' }); // đã có người dùng, hoặc bậy
+  b.send({ t: 'character', id: '__proto__' }); b.send({ t: 'character' }); // bậy
+  // chủ phòng chọn giúp cho máy; người khác, hoặc ghế có người ngồi, thì không
+  b.send({ t: 'character', id: 'rua', i: 2 }); a.send({ t: 'character', id: 'rua', i: 1 }); a.send({ t: 'character', id: 'rua', i: 9 });
   b.send({ t: 'character', id: 'trau' });
-  await until(() => cast()[1] === 'trau', 'lấy nhân vật của máy');
-  assert.deepEqual(cast(), ['rong', 'trau', 'xichlo', 'pho']);
+  await until(() => cast()[1] === 'trau', 'trùng với máy');
+  a.send({ t: 'character', id: 'trau' });
+  await until(() => cast()[0] === 'trau', 'trùng với bạn');
+  a.send({ t: 'character', id: 'rong', i: 3 });
+  await until(() => cast()[3] === 'rong', 'đổi nhân vật cho máy');
+  assert.deepEqual(cast(), ['trau', 'trau', 'trau', 'rong']);
   b.send({ t: 'seat', i: 3 });
   await until(() => b.room.you === 3, 'đổi ghế');
-  assert.deepEqual(cast(), ['rong', 'pho', 'xichlo', 'trau']);
+  assert.deepEqual(cast(), ['trau', 'rong', 'trau', 'trau']);
   a.send({ t: 'start' });
   await until(() => a.state, 'vào ván');
-  assert.deepEqual(a.state.players.map((p) => [p.id, p.name, p.token]), [['rong', 'Rồng Con', 0], ['pho', 'Tô Phở', 1], ['xichlo', 'Xích Lô', 2], ['trau', 'Trâu', 3]]);
+  // trùng nhân vật thì tên kèm màu ghế
+  assert.deepEqual(a.state.players.map((p) => [p.id, p.name, p.token]), [['trau', 'Trâu đỏ', 0], ['rong', 'Rồng Con', 1], ['trau', 'Trâu xanh lá', 2], ['trau', 'Trâu vàng', 3]]);
   a.send({ t: 'character', id: 'rua' }); await pause(50); // đang chơi thì không đổi được
-  assert.equal(cast()[0], 'rong');
+  assert.equal(cast()[0], 'trau');
+});
+
+test('online: người mới ngồi ghế trống trước, đổi chỗ với máy, 2 đấu 2 thì đủ 4 ghế', async (t) => {
+  const { port } = await start(t);
+  const a = await guest(port, { t: 'create' }, { play: false });
+  const kinds = () => a.room.seats.map((s) => s.kind).join(' ');
+  a.send({ t: 'option', toggle: 1 });
+  await until(() => kinds() === 'human ai none none', 'thêm máy');
+  const b = await guest(port, { t: 'join', code: a.room.code }, { play: false });
+  assert.equal(b.room.you, 2);
+  a.send({ t: 'seat', i: 1 });
+  await until(() => a.room.you === 1, 'đổi chỗ với máy');
+  assert.deepEqual([kinds(), a.room.host], ['ai human human none', 1]);
+  b.send({ t: 'leave' });
+  await until(() => kinds() === 'ai human none none', 'ghế trống lại');
+  a.send({ t: 'option', teams: true });
+  await until(() => kinds() === 'ai human ai ai', 'đủ 4 ghế');
 });

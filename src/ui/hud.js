@@ -1,9 +1,10 @@
 import { TILES, GROUPS, DESCRIPTIONS, LEVELS, HOTEL, SIDES, STATIONS, STATION_RENT, groupTiles } from '../data/board.js';
+import { LENGTHS } from '../game/game.js';
 import { KEEPSAKES } from '../data/cards.js';
-import { SEATS, CHARACTERS, isCharacter, swapCharacter } from '../data/players.js';
 import { drawArt, C } from '../scene/art.js';
 import { DECKS, drawBack } from '../scene/decks.js';
-import { castRow, drawCast, drawSeat, seatFace, setPortrait } from './cast.js';
+import { characterName } from '../data/players.js';
+import { setPortrait } from './cast.js';
 import { paintFull, canShowFull } from '../fullscreen.js';
 
 const $ = (id) => document.getElementById(id);
@@ -119,75 +120,14 @@ export function showTile(index, game) {
 }
 
 // ---- bắt đầu và kết thúc ----
-/** Chọn ghế, nhân vật và luật cho ván trên máy này. Trả về null nếu muốn chơi online. */
-export async function setup() {
-  const kinds = ['human', 'ai', 'ai', 'ai'], cast = lastCast();
-  const NAMES = { human: 'Người', ai: 'Máy', none: 'Nghỉ' };
-  let rounds = 30, teams = false, seat = 0;
-  const choice = await dialog({
-    title: 'Cờ Tỷ Phú Việt Nam', wide: true,
-    body: `<div class="setup">${SEATS.map((s, i) => `<div class="card" style="--c:${s.color}"><button data-seat="${i}">${seatFace}</button><button data-cycle="${i}"><span></span>${TURN_ICON}</button></div>`).join('')}</div>
-      <p class="note"></p>${castRow()}
-      <div class="chips lengths">${lengthChips()}</div>`,
-    buttons: [['go', 'Vào chơi', true], ['online', 'Chơi online với bạn']],
-    onOpen(el) {
-      const refresh = () => {
-        el.querySelectorAll('.card').forEach((card, i) => {
-          card.dataset.kind = kinds[i]; card.dataset.on = i === seat;
-          drawSeat(card, i, cast[i]);
-          card.querySelector('span').textContent = NAMES[kinds[i]] + (teams ? ` · ${TEAMS[i % 2]}` : '');
-          card.querySelector('[data-cycle]').setAttribute('aria-label', `${NAMES[kinds[i]]}. Bấm để đổi giữa Người, Máy và Nghỉ`);
-        });
-        const c = CHARACTERS.find((o) => o.id === cast[seat]);
-        el.querySelector('.note').innerHTML = `Nhân vật của ghế <mark style="--c:${SEATS[seat].color}">${SEATS[seat].name}</mark> <q>${c.line}</q>`;
-        drawCast(el, { cast, seat, busy: (i) => kinds[i] !== 'none' });
-        markChips(el, rounds, teams);
-        el.querySelector('footer button').disabled = kinds.filter((k) => k !== 'none').length < 2;
-      };
-      el.querySelector('.body').onclick = (e) => {
-        const at = (name) => e.target.closest(`[data-${name}]`)?.dataset[name];
-        if (at('teams') != null) teams = !!at('teams');
-        if (at('rounds') != null) rounds = +at('rounds');
-        if (at('seat') != null) seat = +at('seat');
-        if (at('cycle') != null) { seat = +at('cycle'); kinds[seat] = { human: 'ai', ai: teams ? 'human' : 'none', none: 'human' }[kinds[seat]]; }
-        if (at('char') != null) swapCharacter(cast, seat, at('char'));
-        if (teams) kinds.forEach((k, i) => { if (k === 'none') kinds[i] = 'ai'; });
-        refresh();
-      };
-      refresh();
-    },
-  });
-  try { localStorage.setItem(CAST_KEY, JSON.stringify(cast)); } catch { /* bộ nhớ bị chặn */ }
-  return choice === 'online' ? null : { kinds, cast, maxRounds: rounds, teams };
-}
-const CAST_KEY = 'co-ty-phu:nhan-vat';
-/** Bốn nhân vật đã chọn ở lần trước trên máy này. */
-export function lastCast() {
-  try {
-    const cast = JSON.parse(localStorage.getItem(CAST_KEY));
-    if (Array.isArray(cast) && cast.length === SEATS.length && cast.every(isCharacter) && new Set(cast).size === cast.length) return cast;
-  } catch { /* chưa lưu hoặc bộ nhớ bị chặn */ }
-  return CHARACTERS.slice(0, SEATS.length).map((c) => c.id);
-}
-const TURN_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h13l-4-4M19 15H6l4 4"/></svg>';
 const teamChips = [['', 'Mỗi người một phe'], ['1', '2 đấu 2']];
-export const lengthChips = () => [[20, '20 vòng'], [30, '30 vòng'], [0, 'Đến khi có người thắng']].map(([r, t]) => `<button data-rounds="${r}">${t}</button>`).join('') + '<hr>' + teamChips.map(([v, t]) => `<button data-teams="${v}">${t}</button>`).join('');
+export const lengthChips = () => LENGTHS.map((r) => `<button data-rounds="${r}">${r ? `${r} vòng` : 'Đến khi thắng'}</button>`).join('') + '<hr>' + teamChips.map(([v, t]) => `<button data-teams="${v}">${t}</button>`).join('');
 export function markChips(el, rounds, teams) {
   el.querySelectorAll('[data-rounds]').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.rounds === rounds));
   el.querySelectorAll('[data-teams]').forEach((b) => b.setAttribute('aria-pressed', !!b.dataset.teams === teams));
 }
 
-/** Hỏi chơi tiếp ván đã lưu. Trả về true nếu chơi tiếp. */
-export async function askResume(game) {
-  return (await dialog({
-    title: 'Chơi tiếp ván trước?', band: C.green,
-    body: `<p class="center">${game.maxRounds ? `Vòng ${game.round}/${game.maxRounds}` : `Vòng ${game.round}`}, tới lượt <b>${game.players[game.turn].name}</b></p><br>
-      <ol class="rank">${game.players.map((p) => `<li><b></b>${picture(p.id, p.color)}<b>${p.name}${game.teams ? ` · ${TEAMS[p.team]}` : ''}</b><span>${p.out ? 'Nghỉ chơi' : tr(p.cash)}</span></li>`).join('')}</ol>`,
-    buttons: [['resume', 'Chơi tiếp', true], ['new', 'Ván mới']],
-  })) === 'resume';
-}
-
-export function showRanking(ranking, game, next = 'Chơi ván mới') {
+export function showRanking(ranking, game, next) {
   const [first] = ranking;
   const reason = game.victory?.reason ?? (game.over ? 'Người cuối cùng còn tiền!' : 'Nhiều tài sản nhất khi hết vòng!');
   return dialog({
@@ -307,7 +247,7 @@ export function chooseTakeover(game, p, { tile, costs, options }, photo) {
   const t = TILES[tile], { owner, houses } = game.deeds[tile];
   const full = options.includes('yes'), left = (c) => `<b>${tr(p.cash - costs[c])}</b>`;
   return dialog({
-    title: t.name, who: `Đất của ${owner.name}`, band: tint(t), look: 'deal sale',
+    title: t.name, who: `Của ${owner.name}`, band: tint(t), look: 'deal sale',
     extra: '<button class="close" data-value="no" aria-label="Không mua"></button>',
     body: `<img class="view" src="${photo(houses, owner.color, true)}" alt="${LEVELS[houses]}"><p class="fee">Mua lại thành phố với giá: <b>${tr(costs.yes)}</b></p>`,
     buttons: [
@@ -321,7 +261,7 @@ export function chooseTakeover(game, p, { tile, costs, options }, photo) {
 
 export const chooseHospital = (game, p, { fee, options, left }) => dialog({
   title: 'Bệnh Viện', who: `${p.name} có ${tr(p.cash)}`, band: C.green,
-  body: `<p class="center">Ốm nhẹ thôi, đừng lo! Tung ra số đôi thì được ra viện miễn phí.<br>${left > 1 ? `Còn ở tối đa ${left} lượt.` : 'Lượt cuối: không ra số đôi thì trả viện phí rồi đi tiếp.'}</p>`,
+  body: `<p class="center">Ốm nhẹ thôi, đừng lo! Tung ra số đôi thì ra viện miễn phí và được tung tiếp.<br>${left > 1 ? `Còn ở tối đa ${left} lượt.` : 'Lượt cuối: không ra số đôi thì trả viện phí rồi đi tiếp.'}</p>`,
   buttons: [
     ...(options.includes('insurance') ? [['insurance', 'Dùng Bảo Hiểm Y Tế', true]] : []),
     ['pay', `Trả ${tr(fee)}, đi ngay`, !options.includes('insurance'), !options.includes('pay')],
@@ -376,7 +316,7 @@ export function createHud(seats) {
   const q = (p, s) => views[p.token].querySelector(s);
 
   return {
-    start(players, teams, me) { views.forEach((v, i) => { v.classList.toggle('me', i === me); const p = players.find((o) => o.token === i); v.hidden = !p; if (!p) return; setPortrait(q(p, 'canvas'), p.id, p.color); q(p, 'b').textContent = p.name + (teams ? ` · ${TEAMS[i % 2]}` : ''); q(p, '.bubble').textContent = ''; }); },
+    start(players, teams, me) { views.forEach((v, i) => { v.classList.toggle('me', i === me); const p = players.find((o) => o.token === i); v.hidden = !p; if (!p) return; setPortrait(q(p, 'canvas'), p.id, p.color); q(p, 'b').textContent = characterName(p.id) + (teams ? ` · ${TEAMS[i % 2]}` : ''); q(p, '.bubble').textContent = ''; }); },
     update(game) {
       for (const p of game.players) {
         q(p, 'strong').textContent = tr(p.cash);
